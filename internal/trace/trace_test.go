@@ -47,3 +47,24 @@ func TestLimits(t *testing.T) {
 		t.Errorf("%d events, %d steps", len(tr.Events), tr.Result.Steps)
 	}
 }
+
+func TestSay(t *testing.T) {
+	for _, x := range []struct{ pattern, text, want string }{
+		{"a*b", "ac", `start at position 0; a*: another turn, keep going on for later; a takes "a"; a*: another turn, keep going on for later; a does not take "c"; go back to position 1, to the choice at a*; b does not take "c"; go back to position 0, to the choice at a*; b does not take "a"; no way is left from position 0`},
+		{"a|b", "b", `start at position 0; a|b: try this branch, keep the next for later; a does not take "b"; go back to position 0, to the choice at a|b; b takes "b"; match, up to position 1`},
+		{"^(?>a?)$", "a", `start at position 0; ^ holds; a?: another turn, keep going on for later; a takes "a"; a?: no choice here; (?>a?): forget the ways that were kept; $ holds; match, up to position 1`},
+		{"a(?!b)", "ab", `start at position 0; a takes "a"; b takes "b"; (?!b): what must not be here is here; no way is left from position 0`},
+		{"a??b", "", `start at position 0; a??: go on, keep another turn for later; b finds the end of the text; go back to position 0, to the choice at a??; a finds the end of the text; no way is left from position 0`},
+	} {
+		p, tr := record(t, x.pattern, x.text, 1000)
+		var out []string
+		for _, e := range tr.Events {
+			if out = append(out, Say(p.Tree, []rune(x.text), e)); strings.HasPrefix(out[len(out)-1], "no way") {
+				break
+			}
+		}
+		if got := strings.Join(out, "; "); got != x.want {
+			t.Errorf("%s\n got %s\nwant %s", x.pattern, got, x.want)
+		}
+	}
+}
