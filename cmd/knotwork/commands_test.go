@@ -55,3 +55,22 @@ func TestPortCommand(t *testing.T) {
 func TestCompareCommand(t *testing.T) {
 	try(t, []use{{`compare \d+ [0-9]+ x`, 0, "No difference"}, {"compare a|ab ab|a", 1, `"ab"`}, {"compare a", 1, "second pattern is missing"}, {"compare a (", 1, "the second pattern: "}, {"compare -tries -1 a b", 1, "-tries"}})
 }
+
+func TestTestCommand(t *testing.T) {
+	dir := t.TempDir()
+	good, bad := filepath.Join(dir, "good.json"), filepath.Join(dir, "bad.json")
+	for name, data := range map[string]string{good: `{"tests":[{"name":"n","pattern":"a","match":["a"]}]}`, bad: `{"tests":[{"name":"n","pattern":"a","match":["b"]}]}`} {
+		if err := os.WriteFile(name, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, want := range map[string]int{good: 0, bad: 1, filepath.Join(dir, "gone"): 1} {
+		if code, out, stderr := call("test", name); code != want {
+			t.Errorf("%s: %d %s%s", name, code, out, stderr)
+		}
+	}
+}
+
+func TestLists(t *testing.T) {
+	try(t, []use{{"library", 0, "ipv4"}, {"library uuid -format json", 0, `"name": "uuid"`}, {"library no", 1, "no pattern"}, {"rules", 0, "KW405"}, {"rules KW101", 0, "found in"}, {"rules KW999", 1, "no rule"}, {"rules a b", 1, "no rule"}})
+}

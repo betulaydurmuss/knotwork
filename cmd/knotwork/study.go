@@ -4,15 +4,18 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 
 	"github.com/betulaydurmuss/knotwork/internal/explain"
+	"github.com/betulaydurmuss/knotwork/internal/library"
 	"github.com/betulaydurmuss/knotwork/internal/lint"
 	"github.com/betulaydurmuss/knotwork/internal/port"
 	"github.com/betulaydurmuss/knotwork/internal/prog"
 	"github.com/betulaydurmuss/knotwork/internal/report"
 	"github.com/betulaydurmuss/knotwork/internal/sample"
 	"github.com/betulaydurmuss/knotwork/internal/study"
+	"github.com/betulaydurmuss/knotwork/internal/suite"
 )
 
 func init() {
@@ -20,6 +23,9 @@ func init() {
 	register(command{"check", "look for slow, useless and suspicious parts", checkCmd})
 	register(command{"port", "write a pattern for other engines", portCmd})
 	register(command{"compare", "look for texts that two patterns treat differently", compareCmd})
+	register(command{"test", "run the tests in a file", testCmd})
+	register(command{"library", "list patterns that were checked", libraryCmd})
+	register(command{"rules", "list what check looks for", rulesCmd})
 }
 
 func explainCmd(args []string, stdout, stderr io.Writer) error {
@@ -109,4 +115,81 @@ func compareCmd(args []string, stdout, stderr io.Writer) error {
 		return errFailed
 	}
 	return nil
+}
+
+func testCmd(args []string, stdout, stderr io.Writer) error {
+	fs := newFlags("test", stderr, "[FILE]")
+	format := formatFlag(fs)
+	if err := fs.read(args); err != nil {
+		return err
+	}
+	name := "knotwork.json"
+	if len(fs.args) > 0 {
+		name, fs.args = fs.args[0], fs.args[1:]
+	}
+	if err := fs.rest(); err != nil {
+		return err
+	}
+	data, err := os.ReadFile(name)
+	if err != nil {
+		return err
+	}
+	f, err := suite.Read(data)
+	if err != nil {
+		return err
+	}
+	var out []suite.Outcome
+	failed := false
+	for _, t := range f.Tests {
+		o := suite.Run(t)
+		failed = failed || len(o.Failures) > 0
+		out = append(out, o)
+	}
+	if err := report.Suite(stdout, *format, out); err != nil {
+		return err
+	}
+	if failed {
+		return errFailed
+	}
+	return nil
+}
+
+func libraryCmd(args []string, stdout, stderr io.Writer) error {
+	fs := newFlags("library", stderr, "[NAME]")
+	format := formatFlag(fs)
+	if err := fs.read(args); err != nil {
+		return err
+	}
+	list := library.All()
+	if len(fs.args) > 0 {
+		t, ok := library.Find(fs.args[0])
+		if !ok {
+			return fmt.Errorf("the library has no pattern %q", fs.args[0])
+		}
+		list, fs.args = []suite.Test{t}, fs.args[1:]
+	}
+	if err := fs.rest(); err != nil {
+		return err
+	}
+	return report.Library(stdout, *format, list)
+}
+
+func rulesCmd(args []string, stdout, stderr io.Writer) error {
+	fs := newFlags("rules", stderr, "[RULE]")
+	format := formatFlag(fs)
+	if err := fs.read(args); err != nil {
+		return err
+	}
+	list := lint.Rules()
+	if len(fs.args) > 0 {
+		i := slices.IndexFunc(list, func(r lint.Rule) bool { return r.ID == fs.args[0] })
+		if i < 0 {
+			return fmt.Errorf("there is no rule %q", fs.args[0])
+		}
+		list, fs.args = list[i:i+1], fs.args[1:]
+	}
+	if err := fs.rest(); err != nil {
+		return err
+	}
+	return report.Rules(stdout, *format, list)
 }
