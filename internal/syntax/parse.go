@@ -248,6 +248,16 @@ func (p *parser) group() *Node {
 	n := &Node{Op: Group, From: from}
 	switch {
 	case p.take("(?:"):
+	case p.take("(?="):
+		n.Op = Look
+	case p.take("(?!"):
+		n.Op, n.Not = Look, true
+	case p.take("(?<="):
+		n.Op, n.Behind = Look, true
+	case p.take("(?<!"):
+		n.Op, n.Behind, n.Not = Look, true, true
+	case p.take("(?>"):
+		n.Op = Atomic
 	case p.take("(?P="):
 		n.Op, n.Name = Backref, p.name(')')
 		n.To, n.Fold = p.pos, p.has("i")

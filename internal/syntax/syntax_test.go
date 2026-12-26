@@ -60,15 +60,16 @@ func refuses(t *testing.T, cases map[string]string) {
 
 func TestParse(t *testing.T) {
 	reads(t, "", map[string]string{
-		"":                          "empty",
-		"ab|c|":                     "<[a b] | c | empty>",
-		"a*b+?c?+":                  "[a{0,-1 greedy} b{1,-1 lazy} c{0,1 possessive}]",
-		"a{2}b{3,}?":                "[a{2,2 greedy} b{3,-1 lazy}]",
-		"a{b,}{":                    "[a { b , } {]",
-		"(a)(?:b)(?<n>c)(?P<m_1>d)": "[(1 a) group b (2n c) (3m_1 d)]",
-		`\1(a)\k<n>(?<n>b)(?P=n)`:   `[\1 (1 a) \2 (2n b) \2]`,
-		`^\bx\B$\A\z`:               "[textstart word x notword textend textstart textend]",
-		"é\U0001F600":               "[é \U0001F600]",
+		"":                            "empty",
+		"ab|c|":                       "<[a b] | c | empty>",
+		"a*b+?c?+":                    "[a{0,-1 greedy} b{1,-1 lazy} c{0,1 possessive}]",
+		"a{2}b{3,}?":                  "[a{2,2 greedy} b{3,-1 lazy}]",
+		"a{b,}{":                      "[a { b , } {]",
+		"(a)(?:b)(?<n>c)(?P<m_1>d)":   "[(1 a) group b (2n c) (3m_1 d)]",
+		"(?>a)(?=b)(?!c)(?<=d)(?<!e)": "[atomic a look(behind=false not=false b) look(behind=false not=true c) look(behind=true not=false d) look(behind=true not=true e)]",
+		`\1(a)\k<n>(?<n>b)(?P=n)`:     `[\1 (1 a) \2 (2n b) \2]`,
+		`^\bx\B$\A\z`:                 "[textstart word x notword textend textstart textend]",
+		"é\U0001F600":                 "[é \U0001F600]",
 	})
 }
 
@@ -105,7 +106,7 @@ func TestFlags(t *testing.T) {
 func TestMistakes(t *testing.T) {
 	refuses(t, map[string]string{
 		"a(b": "position 1: this ( is never closed", "a)": "position 1: this ) closes nothing", "*a": "nothing in front", "a|+": "position 2: there is nothing in front", "a**": "position 2: a repeat cannot", "a{2}{3}": "cannot be repeated",
-		"{2}": "nothing in front", "a{3,2}": "smaller", "a{100001}": "too large", "^*": "takes no characters", "[a": "position 0: this [ is never closed", "[b-a]": "wrong way round", `[\d-z]`: "both ends", `[a-\d]`: "both ends", "[a-": "never closed",
+		"{2}": "nothing in front", "a{3,2}": "smaller", "a{100001}": "too large", "^*": "takes no characters", "(?=a)+": "takes no characters", "[a": "position 0: this [ is never closed", "[b-a]": "wrong way round", `[\d-z]`: "both ends", `[a-\d]`: "both ends", "[a-": "never closed",
 		`\`: "a backslash needs", `[\`: "a backslash needs", `\q`: "means nothing", `\8`: "no such group", `(a)\2`: "position 3: there is no such group", `\k<x>`: "no group called x", `\k`: "needs the name", "(?<1>a)": "a name made of", "(?<a>b)(?<a>c)": "two groups",
 		"(?q)": "no group that starts", `\p{Klingon}`: "no property", `\pL`: "in braces", `\p{L`: "never closed", `\p{Age=5}`: "are written", `\x4`: "2 hex", `\x{`: "in braces", `\u{110000}`: "no such character", `\uD800`: "no such character",
 		`\01`: "octal", `\c1`: "needs a letter", "\xff": "UTF-8", strings.Repeat("(", 201): "too deep", strings.Repeat("a", 10001): "too long",
