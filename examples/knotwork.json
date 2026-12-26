@@ -1,0 +1,18 @@
+{
+  "tests": [
+    {
+      "name": "day",
+      "pattern": "^(?<year>\\d{4})-(?<month>\\d\\d)-(?<day>\\d\\d)$",
+      "match": ["2024-05-01"],
+      "reject": ["2024-5-1", "May"],
+      "groups": {"2024-05-01": {"year": "2024", "month": "05"}},
+      "safe": "steady"
+    },
+    {
+      "name": "tags",
+      "pattern": "#\\w+",
+      "find": {"a #red and a #blue rope": ["#red", "#blue"]},
+      "steps": 200
+    }
+  ]
+}
