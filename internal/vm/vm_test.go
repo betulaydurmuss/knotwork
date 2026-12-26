@@ -144,3 +144,26 @@ func TestAgainstGo(t *testing.T) {
 		}
 	}
 }
+
+func FuzzMatch(f *testing.F) {
+	f.Add(`(a|b*?)+(?<=\1c)(?!d)\b`, "abcabc")
+	f.Add(`(?>a*)(?=(b))|^c{2,}+`, "aabcc")
+	f.Fuzz(func(t *testing.T, pattern, text string) {
+		p, err := prog.Make(pattern, "")
+		if err != nil || len(text) > 200 {
+			return
+		}
+		rs, seen := []rune(text), 0
+		res, err := Match(p, rs, 0, Options{Limit: 20000, Record: func(e Event) {
+			if seen++; e.Pos < 0 || e.Pos > len(rs) || e.To < 0 || e.To > len(rs) || e.Depth < 0 {
+				t.Fatalf("%+v", e)
+			}
+		}})
+		if seen != res.Steps {
+			t.Errorf("%d steps, %d seen", res.Steps, seen)
+		}
+		if err == nil && res.Groups != nil && res.Groups[0] > res.Groups[1] {
+			t.Error(res.Groups)
+		}
+	})
+}
