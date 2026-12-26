@@ -1,6 +1,7 @@
 package lint
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/betulaydurmuss/knotwork/internal/runeset"
@@ -23,6 +24,30 @@ func init() {
 					}
 				}
 			})
+		},
+	})
+	rule(Rule{
+		ID: "KW302", Severity: Warning, Title: "a branch that is never chosen",
+		Why: "Branches are tried from left to right, and nothing follows that could make the shorter one fail. Put the longer one first.",
+		Bad: "in|int", Good: "int|in",
+		find: func(p *pass) {
+			n := p.Root
+			for n.Op == syntax.Capture || n.Op == syntax.Group {
+				n = n.Subs[0]
+			}
+			if n.Op != syntax.Alternate {
+				return
+			}
+			for i, s := range n.Subs {
+				for _, before := range n.Subs[:i] {
+					short, okA := word(before)
+					long, okB := word(s)
+					if okA && okB && short != long && strings.HasPrefix(long, short) {
+						p.add(s.From, s.To, fmt.Sprintf("%q is chosen before this", short))
+						break
+					}
+				}
+			}
 		},
 	})
 }
