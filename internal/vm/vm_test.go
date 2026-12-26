@@ -71,6 +71,13 @@ func TestBackrefs(t *testing.T) {
 	finds(t, "i", [][3]string{{`(a)\1`, "aA", "aA,a"}, {"straße", "STRAßE", "STRAßE"}, {"[k]", "\u212a", "\u212a"}, {`\b.\b`, "\u017f", "\u017f"}})
 }
 
+func TestLooks(t *testing.T) {
+	finds(t, "", [][3]string{
+		{`a(?=b)`, "acab", "a"}, {`a(?!b)`, "abac", "a"}, {`(?<=\$)\d+`, "5 $42", "42"}, {`(?<!\$)\b\d+`, "$42 5", "5"}, {`(?=(a+))a*b\1`, "baaabac", "aba,a"}, {`(?=(a+))`, "baaabac", ",aaa"}, {`(.*?)a(?!(a+)b\2c)\2(.*)`, "baaabaac", "baaabaac,ba,-,abaac"},
+		{`(?<=(\d+)(\d+))$`, "1053", ",1,053"}, {`(?<=\1(.))x`, "aax", "x,a"}, {`(?<=^ab?)c`, "abc", "c"}, {`(?!(a))b`, "b", "b,-"}, {`(?<=a|bc)d`, "bcd", "d"},
+	})
+}
+
 func TestLimit(t *testing.T) {
 	text := []rune(strings.Repeat("a", 40) + "!")
 	res, err := Match(compile(t, "^(a+)+$", ""), text, 0, Options{Limit: 5000})

@@ -27,6 +27,16 @@ func (m *machine) step(in *prog.Ins, pc, pos int) (nextPC, nextPos int, ok bool)
 		m.set(in.Reg, pos)
 	case prog.LoopInit, prog.LoopTest, prog.LoopEnter, prog.LoopBack:
 		return m.loop(in, pc, pos)
+	case prog.LookEnter:
+		m.set(in.Reg, len(m.open))
+		m.set(in.Reg+1, pos)
+		on := -1
+		if in.Node.Not {
+			on = in.X
+		}
+		m.leave(on, pos, pc)
+	case prog.LookLeave:
+		return m.lookLeave(in, pc, pos)
 	}
 	return pc + 1, pos, true
 }
@@ -125,4 +135,19 @@ func (m *machine) loop(in *prog.Ins, pc, pos int) (nextPC, nextPos int, ok bool)
 		}
 	}
 	return pc + 1, pos, true
+}
+
+// lookLeave ends a look whose inside holds: the choices in it are dropped
+// and the position is the one before.
+func (m *machine) lookLeave(in *prog.Ins, pc, pos int) (nextPC, nextPos int, ok bool) {
+	depth, was := m.regs[in.Reg], m.regs[in.Reg+1]
+	if in.Node.Not {
+		m.undo(m.open[depth].trail)
+		m.open = m.open[:depth]
+		m.note(Fail, in.Node, pos, pos)
+		return 0, 0, false
+	}
+	m.open = m.open[:depth]
+	m.note(Hold, in.Node, was, was)
+	return pc + 1, was, true
 }
