@@ -66,6 +66,11 @@ func TestLoops(t *testing.T) {
 	})
 }
 
+func TestBackrefs(t *testing.T) {
+	finds(t, "", [][3]string{{`(a|b)\1`, "abb", "bb,b"}, {`(?<q>['"]).*?\k<q>`, `x 'a"b' y`, `'a"b','`}, {`\1(a)`, "a", "a,a"}, {`(a)?b\1`, "b", "b,-"}, {`(ab)\1c`, "ababab", "none"}})
+	finds(t, "i", [][3]string{{`(a)\1`, "aA", "aA,a"}, {"straße", "STRAßE", "STRAßE"}, {"[k]", "\u212a", "\u212a"}, {`\b.\b`, "\u017f", "\u017f"}})
+}
+
 func TestLimit(t *testing.T) {
 	text := []rune(strings.Repeat("a", 40) + "!")
 	res, err := Match(compile(t, "^(a+)+$", ""), text, 0, Options{Limit: 5000})

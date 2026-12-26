@@ -10,7 +10,7 @@ import (
 // instruction does not work out.
 func (m *machine) step(in *prog.Ins, pc, pos int) (nextPC, nextPos int, ok bool) {
 	switch in.Op {
-	case prog.Rune, prog.Set:
+	case prog.Rune, prog.Set, prog.Backref:
 		return m.take(in, pc, pos)
 	case prog.Assert:
 		if !in.Node.Holds(m.text, pos) {
@@ -33,11 +33,16 @@ func (m *machine) step(in *prog.Ins, pc, pos int) (nextPC, nextPos int, ok bool)
 
 func (m *machine) take(in *prog.Ins, pc, pos int) (nextPC, nextPos int, ok bool) {
 	n := 1
-	at := pos
-	if in.Back {
-		at--
+	if in.Op == prog.Backref {
+		n, ok = m.repeats(in, pos)
+	} else {
+		at := pos
+		if in.Back {
+			at--
+		}
+		ok = at >= 0 && at < len(m.text) && fits(in, m.text[at])
 	}
-	if at < 0 || at >= len(m.text) || !fits(in, m.text[at]) {
+	if !ok {
 		m.note(Fail, in.Node, pos, pos)
 		return 0, 0, false
 	}
@@ -54,6 +59,29 @@ func fits(in *prog.Ins, r rune) bool {
 		return in.Set.Has(r)
 	}
 	return r == in.Rune || in.Node.Fold && runeset.Fold(r) == in.Rune
+}
+
+// repeats compares the text with what a group holds. A group that took no
+// part fits everywhere.
+func (m *machine) repeats(in *prog.Ins, pos int) (int, bool) {
+	from, to := m.regs[in.Reg], m.regs[in.Reg+1]
+	if from < 0 || to < 0 {
+		return 0, true
+	}
+	n, at := to-from, pos
+	if in.Back {
+		at -= n
+	}
+	if at < 0 || at+n > len(m.text) {
+		return 0, false
+	}
+	for i := range n {
+		a, b := m.text[from+i], m.text[at+i]
+		if a != b && (!in.Node.Fold || runeset.Fold(a) != runeset.Fold(b)) {
+			return 0, false
+		}
+	}
+	return n, true
 }
 
 // loop runs the instructions of a repeat. Its registers are the turns made
