@@ -48,6 +48,18 @@ func init() {
 		},
 	})
 	rule(Rule{
+		ID: "KW404", Severity: Hint, Title: "a backslash that is not needed",
+		Why: "The character has no special meaning here, and some engines refuse the backslash.",
+		Bad: `a\-b`, Good: `a-b`,
+		find: func(p *pass) {
+			for _, u := range p.Uses {
+				if u.What == syntax.NeedlessEsc {
+					p.fix(u.From, u.To, "the backslash does nothing", string(p.Runes[u.From+1:u.To]))
+				}
+			}
+		},
+	})
+	rule(Rule{
 		ID: "KW405", Severity: Hint, Title: "fits everywhere",
 		Why: "The pattern also takes the empty text, so it finds something at every position.",
 		Bad: `\d*`, Good: `\d+`,
