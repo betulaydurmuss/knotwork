@@ -48,7 +48,12 @@ func TestLook(t *testing.T) {
 
 func TestOther(t *testing.T) {
 	answers(t, "/api/meta", "", 200, `"version":"v1"`, "KW101", `"id":"rust"`, `"reads"`)
+	answers(t, "/api/check", `{"pattern":"^(a+)+$"}`, 200, `"verdict":"explodes"`, "KW101", `"straight":[`)
 	answers(t, "/api/port", `{"pattern":"(?<a>b)"}`, 200, "(?P\\u003ca\\u003eb)")
+	answers(t, "/api/replace", `{"pattern":"a","text":"banana","with":"[$&]"}`, 200, "b[a]n[a]n[a]", `"count":3`)
+	answers(t, "/api/replace", `{"pattern":"a","text":"a","with":"$1"}`, 422, "no group 1")
+	answers(t, "/api/compare", `{"pattern":"a|ab","other":"ab|a","text":"xab"}`, 200, `"text":"xab"`)
+	answers(t, "/api/compare", `{"pattern":"a","other":"("}`, 422, "second pattern")
 	answers(t, "/healthz", "", 200, "ok")
 	answers(t, "/", "", 200, "knotwork")
 }

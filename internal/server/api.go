@@ -8,7 +8,9 @@ import (
 	"github.com/betulaydurmuss/knotwork/internal/lint"
 	"github.com/betulaydurmuss/knotwork/internal/port"
 	"github.com/betulaydurmuss/knotwork/internal/prog"
+	"github.com/betulaydurmuss/knotwork/internal/sample"
 	"github.com/betulaydurmuss/knotwork/internal/study"
+	"github.com/betulaydurmuss/knotwork/internal/subst"
 	"github.com/betulaydurmuss/knotwork/internal/syntax"
 )
 
@@ -104,6 +106,36 @@ func (s *Server) look(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (s *Server) check(w http.ResponseWriter, r *http.Request) {
+	s.run(w, r, func(_ ask, p *prog.Prog) (any, error) { return study.Check(p), nil })
+}
+
 func (s *Server) port(w http.ResponseWriter, r *http.Request) {
 	s.run(w, r, func(_ ask, p *prog.Prog) (any, error) { return port.All(p.Tree), nil })
+}
+
+func (s *Server) replace(w http.ResponseWriter, r *http.Request) {
+	s.run(w, r, func(a ask, p *prog.Prog) (any, error) {
+		if _, err := study.Text(a.Text); err != nil {
+			return nil, err
+		}
+		out, n, err := subst.Replace(p, a.Text, a.With, study.MaxMatches)
+		if err != nil {
+			return nil, err
+		}
+		if len(out) > 4*maxBody {
+			return nil, errors.New("the outcome is too long to show")
+		}
+		return map[string]any{"text": out, "count": n}, nil
+	})
+}
+
+func (s *Server) compare(w http.ResponseWriter, r *http.Request) {
+	s.run(w, r, func(a ask, p *prog.Prog) (any, error) {
+		other, err := compile(a.Other, a.Flags)
+		if err != nil {
+			return nil, errors.New("the second pattern: " + err.Error())
+		}
+		return sample.Compare(p, other, append(a.Texts, a.Text), 300, 12), nil
+	})
 }

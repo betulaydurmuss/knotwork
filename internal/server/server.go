@@ -42,7 +42,10 @@ func New(opt Options) *Server {
 	})
 	s.mux.Handle("GET /api/meta", s.guard(s.meta))
 	s.mux.Handle("POST /api/look", s.guard(s.look))
+	s.mux.Handle("POST /api/check", s.guard(s.check))
 	s.mux.Handle("POST /api/port", s.guard(s.port))
+	s.mux.Handle("POST /api/replace", s.guard(s.replace))
+	s.mux.Handle("POST /api/compare", s.guard(s.compare))
 	s.mux.Handle("GET /", uiHandler())
 	return s
 }
