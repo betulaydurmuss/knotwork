@@ -95,6 +95,20 @@ func init() {
 			})
 		},
 	})
+	rule(Rule{
+		ID: "KW306", Severity: Warning, Title: "a reference to a group that is not done",
+		Why: "The group holds nothing yet when the reference is read, so it always fits and takes nothing. Other engines let it fail instead.",
+		Bad: `^\1(a)`, Good: `^(a)\1`,
+		find: func(p *pass) {
+			p.each(syntax.Backref, func(n *syntax.Node) {
+				for _, g := range p.Nodes {
+					if g.Op == syntax.Capture && g.Num == n.Num && g.To > n.From && !p.repeated(n, g) && !p.behind(n) {
+						p.add(n.From, n.To, fmt.Sprintf("group %d comes later", n.Num))
+					}
+				}
+			})
+		},
+	})
 }
 
 // word returns the text of a branch that is only made of characters.
