@@ -37,6 +37,12 @@ func (m *machine) step(in *prog.Ins, pc, pos int) (nextPC, nextPos int, ok bool)
 		m.leave(on, pos, pc)
 	case prog.LookLeave:
 		return m.lookLeave(in, pc, pos)
+	case prog.CutEnter:
+		m.set(in.Reg, len(m.open))
+		m.leave(-1, pos, pc)
+	case prog.CutLeave:
+		m.open = m.open[:m.regs[in.Reg]]
+		m.note(Cut, in.Node, pos, pos)
 	}
 	return pc + 1, pos, true
 }

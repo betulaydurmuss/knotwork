@@ -78,6 +78,10 @@ func TestLooks(t *testing.T) {
 	})
 }
 
+func TestCuts(t *testing.T) {
+	finds(t, "", [][3]string{{"(?>a+)ab", "aaab", "none"}, {"a++b", "aaab", "aaab"}, {"a*+a", "aaa", "none"}, {"(?>a|ab)c", "abc", "none"}, {"(?>(a+))b", "xaab", "aab,aa"}, {"(?:(?>a)|b)+c", "abc", "abc"}, {"a{1,2}+a", "aaa", "aaa"}, {"(?=a*+)a", "a", "a"}})
+}
+
 func TestLimit(t *testing.T) {
 	text := []rune(strings.Repeat("a", 40) + "!")
 	res, err := Match(compile(t, "^(a+)+$", ""), text, 0, Options{Limit: 5000})
