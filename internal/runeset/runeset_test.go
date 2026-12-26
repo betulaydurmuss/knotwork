@@ -1,0 +1,39 @@
+package runeset
+
+import (
+	"math/rand/v2"
+	"slices"
+	"testing"
+)
+
+func TestOf(t *testing.T) {
+	got := Of(Range{'d', 'f'}, Range{'a', 'b'}, Range{'c', 'c'}, Range{'x', 'z'}, Range{'y', 'y'}, Range{'9', '0'})
+	if want := (Set{{'a', 'f'}, {'x', 'z'}}); !slices.Equal(got, want) || got.Size() != 9 {
+		t.Errorf("%c", got)
+	}
+}
+
+// Every operation agrees with asking for each character.
+func TestOperations(t *testing.T) {
+	rnd := rand.New(rand.NewPCG(1, 2))
+	some := func() Set {
+		var rs []Range
+		for range rnd.IntN(6) {
+			lo := rune(rnd.IntN(60))
+			rs = append(rs, Range{lo, lo + rune(rnd.IntN(8))})
+		}
+		return Of(rs...)
+	}
+	for range 500 {
+		a, b := some(), some()
+		and, or, not := a.And(b), Union(a, b), a.Not()
+		for r := range rune(80) {
+			if and.Has(r) != (a.Has(r) && b.Has(r)) || or.Has(r) != (a.Has(r) || b.Has(r)) || not.Has(r) == a.Has(r) {
+				t.Fatalf("%v %v at %d", a, b, r)
+			}
+		}
+		if a.Size()+not.Size() != Max+1 {
+			t.Fatalf("%v: sizes", a)
+		}
+	}
+}
