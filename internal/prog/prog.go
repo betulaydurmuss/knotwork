@@ -124,8 +124,20 @@ func (c compiler) node(n *syntax.Node, back bool) {
 		c.emit(Ins{Op: Save, Node: n, Reg: last})
 	case syntax.Group:
 		c.node(n.Subs[0], back)
+	case syntax.Atomic:
+		c.cut(n, func() { c.node(n.Subs[0], back) })
 	case syntax.Repeat:
-		c.loop(n, back)
+		if n.Mode == syntax.Possessive {
+			c.cut(n, func() { c.loop(n, back) })
+		} else {
+			c.loop(n, back)
+		}
+	case syntax.Look:
+		reg := c.regs(2)
+		at := c.emit(Ins{Op: LookEnter, Node: n, Reg: reg})
+		c.node(n.Subs[0], n.Behind)
+		c.emit(Ins{Op: LookLeave, Node: n, Reg: reg})
+		c.here(at)
 	default:
 		c.emit(Ins{Op: Assert, Node: n})
 	}
@@ -162,6 +174,13 @@ func (c compiler) loop(n *syntax.Node, back bool) {
 	c.node(n.Subs[0], back)
 	c.emit(Ins{Op: LoopBack, Node: n, Reg: reg, X: test})
 	c.here(test)
+}
+
+func (c compiler) cut(n *syntax.Node, inside func()) {
+	reg := c.regs(1)
+	c.emit(Ins{Op: CutEnter, Node: n, Reg: reg})
+	inside()
+	c.emit(Ins{Op: CutLeave, Node: n, Reg: reg})
 }
 
 // String lists the instructions.
