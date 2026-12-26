@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>knotwork</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="pages.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">To the content</a>
+  <header>
+    <a class="brand" href="#/debug"><svg viewBox="0 0 34 24" width="34" height="24" aria-hidden="true"><path class="under" d="M1 17C10 17 11 5 17 5s7 12 0 12-6-12 2-12"/><path d="M19 5c6 0 6 12 14 12"/></svg>knotwork</a>
+    <nav id="nav" aria-label="Pages"></nav>
+  </header>
+  <section class="bench" aria-label="Pattern and text">
+    <label for="pattern">Pattern</label>
+    <div class="line"><input id="pattern" class="code" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="2000"><span id="flags" role="group" aria-label="Flags"></span></div>
+    <label for="text">Text</label>
+    <textarea id="text" class="code" rows="2" spellcheck="false"></textarea>
+    <p id="mistake" role="alert" hidden></p>
+  </section>
+  <main id="main" tabindex="-1"></main>
+  <div id="tip" role="tooltip" hidden></div>
+</body>
+</html>
