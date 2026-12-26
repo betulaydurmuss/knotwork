@@ -4,6 +4,7 @@ package runeset
 import (
 	"slices"
 	"sort"
+	"sync"
 	"unicode"
 )
 
@@ -112,4 +113,41 @@ func (s Set) Size() int {
 		n += int(r.Hi-r.Lo) + 1
 	}
 	return n
+}
+
+// cased lists the characters that have another case.
+var cased = sync.OnceValue(func() []rune {
+	var out []rune
+	for r := range rune(0x1ffff) {
+		if unicode.SimpleFold(r) != r {
+			out = append(out, r)
+		}
+	}
+	return out
+})
+
+// Fold adds the other cases of all characters.
+func (s Set) Fold() Set {
+	var more []Range
+	for _, r := range cased() {
+		if !s.Has(r) {
+			continue
+		}
+		for o := unicode.SimpleFold(r); o != r; o = unicode.SimpleFold(o) {
+			more = append(more, Range{o, o})
+		}
+	}
+	if more == nil {
+		return s
+	}
+	return Of(append(more, s...)...)
+}
+
+// Fold brings the cases of a character to one of them.
+func Fold(r rune) rune {
+	least := r
+	for o := unicode.SimpleFold(r); o != r; o = unicode.SimpleFold(o) {
+		least = min(least, o)
+	}
+	return least
 }

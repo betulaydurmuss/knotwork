@@ -47,3 +47,15 @@ func TestTable(t *testing.T) {
 		}
 	}
 }
+
+func TestFold(t *testing.T) {
+	s := Of(Range{'a', 'c'}, Range{'K', 'K'}).Fold()
+	for _, r := range "abcABCkK\u212a" {
+		if !s.Has(r) {
+			t.Errorf("no %q", r)
+		}
+	}
+	if s.Has('d') || Fold('k') != Fold('\u212a') || Fold('a') == Fold('b') {
+		t.Error("fold")
+	}
+}
