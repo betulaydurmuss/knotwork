@@ -3,13 +3,16 @@ import { el, show } from "./dom.js";
 import { debug } from "./debug.js";
 import { matches } from "./matches.js";
 import { meaning } from "./meaning.js";
+import { safety } from "./safety.js";
+import { engines } from "./engines.js";
+import { compare } from "./compare.js";
 
 // A page draws itself into a node. If it returns a function, that one is
 // called when the pattern or the text changes; otherwise the page does not
 // depend on them.
 const pages = {
-  debug: ["Debugger", debug], matches: ["Matches", matches], meaning: ["Meaning", meaning],
- 
+  debug: ["Debugger", debug], matches: ["Matches", matches], meaning: ["Meaning", meaning], safety: ["Safety", safety], engines: ["Engines", engines],
+  compare: ["Compare", compare],
 };
 
 const main = document.getElementById("main");
