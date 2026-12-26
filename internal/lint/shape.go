@@ -80,6 +80,21 @@ func init() {
 			}
 		},
 	})
+	rule(Rule{
+		ID: "KW305", Severity: Error, Title: "an anchor in a place it cannot hold",
+		Why: "Something has to be taken before the start of the text, or after its end.",
+		Bad: "a^b", Good: `a\^b`,
+		find: func(p *pass) {
+			p.neighbours(func(a, b *syntax.Node) {
+				if least, _ := a.Width(); b.Op == syntax.TextStart && least > 0 {
+					p.add(b.From, b.To, "the text never starts here")
+				}
+				if least, _ := b.Width(); a.Op == syntax.TextEnd && least > 0 {
+					p.add(a.From, a.To, "the text never ends here")
+				}
+			})
+		},
+	})
 }
 
 // word returns the text of a branch that is only made of characters.
