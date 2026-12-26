@@ -48,6 +48,20 @@ func TestTable(t *testing.T) {
 	}
 }
 
+func TestPick(t *testing.T) {
+	for _, x := range []struct {
+		set  Set
+		want rune
+	}{{Runes('\n', '5', 'q'), 'q'}, {Runes('\n', '-'), '-'}, {Runes('\n'), '\n'}, {Set{{0, Max}}, 'a'}} {
+		if got, ok := x.set.Pick(); !ok || got != x.want {
+			t.Errorf("%v: %q", x.set, got)
+		}
+	}
+	if _, ok := (Set{}).Pick(); ok {
+		t.Error("picked from nothing")
+	}
+}
+
 func TestFold(t *testing.T) {
 	s := Of(Range{'a', 'c'}, Range{'K', 'K'}).Fold()
 	for _, r := range "abcABCkK\u212a" {

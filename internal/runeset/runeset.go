@@ -115,6 +115,20 @@ func (s Set) Size() int {
 	return n
 }
 
+// Pick returns the character that is easiest to read, and whether there
+// is one.
+func (s Set) Pick() (rune, bool) {
+	for _, r := range []Range{{'a', 'z'}, {'0', '9'}, {'A', 'Z'}, {' ', '~'}} {
+		if got := s.And(Set{r}); len(got) > 0 {
+			return got[0].Lo, true
+		}
+	}
+	if len(s) == 0 {
+		return 0, false
+	}
+	return s[0].Lo, true
+}
+
 // cased lists the characters that have another case.
 var cased = sync.OnceValue(func() []rune {
 	var out []rune
