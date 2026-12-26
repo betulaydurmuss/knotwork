@@ -82,11 +82,30 @@ func TestCuts(t *testing.T) {
 	finds(t, "", [][3]string{{"(?>a+)ab", "aaab", "none"}, {"a++b", "aaab", "aaab"}, {"a*+a", "aaa", "none"}, {"(?>a|ab)c", "abc", "none"}, {"(?>(a+))b", "xaab", "aab,aa"}, {"(?:(?>a)|b)+c", "abc", "abc"}, {"a{1,2}+a", "aaa", "aaa"}, {"(?=a*+)a", "a", "a"}})
 }
 
+func TestAll(t *testing.T) {
+	for _, x := range [][3]string{{"a*", "abaa", "0-1 1-1 2-4 4-4"}, {"b", "abcb", "1-2 3-4"}, {`\b`, "ab c", "0-0 2-2 3-3 4-4"}, {"x", "abc", ""}} {
+		found, steps, err := All(compile(t, x[0], ""), []rune(x[1]), 100, 0)
+		var got []string
+		for _, r := range found {
+			got = append(got, fmt.Sprintf("%d-%d", r.Groups[0], r.Groups[1]))
+		}
+		if s := strings.Join(got, " "); s != x[2] || err != nil || steps == 0 {
+			t.Errorf("%s in %s: %s %v", x[0], x[1], s, err)
+		}
+	}
+	if found, _, _ := All(compile(t, "", ""), []rune("abc"), 2, 0); len(found) != 2 {
+		t.Error("the number of matches")
+	}
+}
+
 func TestLimit(t *testing.T) {
 	text := []rune(strings.Repeat("a", 40) + "!")
 	res, err := Match(compile(t, "^(a+)+$", ""), text, 0, Options{Limit: 5000})
 	if !errors.Is(err, ErrLimit) || res.Steps < 5000 || res.Steps > 5001 || res.Groups != nil {
 		t.Errorf("%+v %v", res, err)
+	}
+	if _, steps, err := All(compile(t, "(a+)+$", ""), text, 9, 5000); !errors.Is(err, ErrLimit) || steps < 5000 || steps > 5001 {
+		t.Error(steps, err)
 	}
 }
 
