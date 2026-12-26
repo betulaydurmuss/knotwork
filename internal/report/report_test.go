@@ -6,10 +6,13 @@ import (
 	"testing"
 
 	"github.com/betulaydurmuss/knotwork/internal/explain"
+	"github.com/betulaydurmuss/knotwork/internal/library"
+	"github.com/betulaydurmuss/knotwork/internal/lint"
 	"github.com/betulaydurmuss/knotwork/internal/port"
 	"github.com/betulaydurmuss/knotwork/internal/prog"
 	"github.com/betulaydurmuss/knotwork/internal/sample"
 	"github.com/betulaydurmuss/knotwork/internal/study"
+	"github.com/betulaydurmuss/knotwork/internal/suite"
 	"github.com/betulaydurmuss/knotwork/internal/trace"
 )
 
@@ -80,4 +83,15 @@ func TestCompare(t *testing.T) {
 	a, b := compile(t, "a|ab"), compile(t, "ab|a")
 	shows(t, func(w io.Writer, f string) error { return Compare(w, f, sample.Compare(a, b, nil, 50, 5)) }, `"ab"`, "0-1", "0-2", "tried")
 	shows(t, func(w io.Writer, f string) error { return Compare(w, f, sample.Compare(a, a, nil, 50, 5)) }, "No difference")
+}
+
+func TestSuite(t *testing.T) {
+	os := []suite.Outcome{suite.Run(suite.Test{Name: "good", Pattern: "a", Match: []string{"a"}}), suite.Run(suite.Test{Name: "bad", Pattern: "a", Match: []string{"b"}})}
+	shows(t, func(w io.Writer, f string) error { return Suite(w, f, os) }, "ok", "1 failure", "should match")
+}
+
+func TestRulesAndLibrary(t *testing.T) {
+	shows(t, func(w io.Writer, f string) error { return Rules(w, f, lint.Rules()) }, "KW101", "KW405")
+	shows(t, func(w io.Writer, f string) error { return Rules(w, f, lint.Rules()[:1]) }, "KW101: ", "better ")
+	shows(t, func(w io.Writer, f string) error { return Library(w, f, library.All()) }, "ipv4", "192.0.2.1")
 }

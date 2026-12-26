@@ -7,9 +7,11 @@ import (
 	"strings"
 
 	"github.com/betulaydurmuss/knotwork/internal/danger"
+	"github.com/betulaydurmuss/knotwork/internal/lint"
 	"github.com/betulaydurmuss/knotwork/internal/port"
 	"github.com/betulaydurmuss/knotwork/internal/sample"
 	"github.com/betulaydurmuss/knotwork/internal/study"
+	"github.com/betulaydurmuss/knotwork/internal/suite"
 )
 
 // Verdict puts what was found out about the speed into a sentence.
@@ -136,5 +138,71 @@ func Compare(w io.Writer, format string, c sample.Comparison) error {
 		fmt.Fprintf(&b, "; %s took too long", plural(c.Stopped, "text"))
 	}
 	b.WriteString("\n")
+	return finish(w, &b)
+}
+
+// Suite writes what came of tests.
+func Suite(w io.Writer, format string, os []suite.Outcome) error {
+	if format == JSON {
+		return writeJSON(w, os)
+	}
+	var b strings.Builder
+	var rows, bad [][]string
+	for _, o := range os {
+		state := "ok"
+		if len(o.Failures) > 0 {
+			state = plural(len(o.Failures), "failure")
+		}
+		rows = append(rows, []string{o.Name, state, strconv.Itoa(o.Checks), strconv.Itoa(o.Steps)})
+		for _, f := range o.Failures {
+			bad = append(bad, []string{o.Name, quoted(f.Text), f.Msg})
+		}
+	}
+	table(&b, format, []string{"test", "state", "checks", "most steps"}, rows)
+	if len(bad) > 0 {
+		heading(&b, format, 2, "Failures")
+		table(&b, format, []string{"test", "text", "what"}, bad)
+	}
+	return finish(w, &b)
+}
+
+// Rules writes the rules of the checks.
+func Rules(w io.Writer, format string, rs []lint.Rule) error {
+	if format == JSON {
+		return writeJSON(w, rs)
+	}
+	var b strings.Builder
+	if len(rs) == 1 {
+		r := rs[0]
+		heading(&b, format, 1, r.ID+": "+r.Title)
+		b.WriteString(line(format, r.Why) + "\n\n" + line(format, "found in  "+r.Bad) + "\n\n" + line(format, "better    "+r.Good) + "\n")
+		return finish(w, &b)
+	}
+	var rows [][]string
+	for _, r := range rs {
+		rows = append(rows, []string{r.ID, string(r.Severity), r.Title, r.Bad, r.Good})
+	}
+	table(&b, format, []string{"rule", "severity", "title", "found in", "better"}, rows)
+	return finish(w, &b)
+}
+
+func line(format, s string) string {
+	if format == Markdown {
+		return md(s)
+	}
+	return plain(s)
+}
+
+// Library writes the patterns of the library.
+func Library(w io.Writer, format string, ts []suite.Test) error {
+	if format == JSON {
+		return writeJSON(w, ts)
+	}
+	var b strings.Builder
+	var rows [][]string
+	for _, t := range ts {
+		rows = append(rows, []string{t.Name, t.Flags, t.Pattern, t.Match[0]})
+	}
+	table(&b, format, []string{"name", "flags", "pattern", "takes"}, rows)
 	return finish(w, &b)
 }
