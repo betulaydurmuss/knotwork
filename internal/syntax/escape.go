@@ -91,6 +91,10 @@ func (p *parser) shorthand(from int) (runeset.Set, bool) {
 		set = Words
 	case 's':
 		set = spaces
+	case 'p':
+		p.pos++
+		set = p.property(from)
+		p.pos--
 	default:
 		return nil, false
 	}
@@ -99,6 +103,53 @@ func (p *parser) shorthand(from int) (runeset.Set, bool) {
 		set = set.Not()
 	}
 	return set, true
+}
+
+// property reads the braces after \p.
+func (p *parser) property(from int) runeset.Set {
+	if !p.take("{") {
+		p.fail(from, "\\p needs a property in braces, such as \\p{L}")
+	}
+	start := p.pos
+	for p.pos < len(p.src) && p.src[p.pos] != '}' {
+		p.pos++
+	}
+	if p.pos == len(p.src) {
+		p.fail(from, "the brace after \\p is never closed")
+	}
+	name := string(p.src[start:p.pos])
+	p.pos++
+	key, val, named := strings.Cut(name, "=")
+	tables := []map[string]*unicode.RangeTable{unicode.Categories, unicode.Scripts, unicode.Properties}
+	switch {
+	case !named:
+		val = name
+	case key == "Script" || key == "sc":
+		tables = tables[1:2]
+	case key == "General_Category" || key == "gc":
+		tables = tables[:1]
+	default:
+		p.fail(from, "properties are written \\p{L}, \\p{Greek} or \\p{Script=Greek}")
+	}
+	if val == "Any" && !named {
+		p.use(Property, from)
+		return runeset.Set{{Lo: 0, Hi: runeset.Max}}
+	}
+	for i, ts := range tables {
+		if t := ts[val]; t != nil {
+			switch {
+			case named && len(tables) == 1 && (key == "Script" || key == "sc"):
+				p.use(ScriptNamed, from)
+			case !named && i == 1:
+				p.use(ScriptPlain, from)
+			default:
+				p.use(Property, from)
+			}
+			return runeset.Table(t)
+		}
+	}
+	p.fail(from, "there is no property called "+name)
+	return nil
 }
 
 var controls = map[rune]rune{'n': '\n', 'r': '\r', 't': '\t', 'f': '\f', 'v': '\v', '0': 0}
