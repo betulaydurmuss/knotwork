@@ -39,3 +39,11 @@ func TestTraceCommand(t *testing.T) {
 func TestReplaceCommand(t *testing.T) {
 	try(t, []use{{`replace (\w+)~(\w+) $2~$1 one~two`, 0, "two one\n"}, {"replace a", 1, "template"}, {"replace a $1 a", 1, "no group 1"}})
 }
+
+func TestExplainCommand(t *testing.T) {
+	try(t, []use{{`explain \d{4}`, 0, "a digit, exactly 4 times"}, {"explain -examples 0 a", 0, "MEANING"}, {"explain -examples 101 a", 1, "0 to 100"}, {"explain a b", 1, "too much"}})
+}
+
+func TestCheckCommand(t *testing.T) {
+	try(t, []use{{"check ^(a+)+$", 1, "KW101"}, {"check ^a$", 0, "No text was found"}, {"check ab{1}", 0, "KW401"}, {"check -strict ab{1}", 1, "KW401"}, {"check -use e-mail", 0, "No text"}})
+}
