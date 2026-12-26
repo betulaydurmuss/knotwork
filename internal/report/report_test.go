@@ -6,7 +6,9 @@ import (
 	"testing"
 
 	"github.com/betulaydurmuss/knotwork/internal/explain"
+	"github.com/betulaydurmuss/knotwork/internal/port"
 	"github.com/betulaydurmuss/knotwork/internal/prog"
+	"github.com/betulaydurmuss/knotwork/internal/sample"
 	"github.com/betulaydurmuss/knotwork/internal/study"
 	"github.com/betulaydurmuss/knotwork/internal/trace"
 )
@@ -67,4 +69,15 @@ func TestSafety(t *testing.T) {
 		p := compile(t, pattern)
 		shows(t, func(w io.Writer, f string) error { return Safety(w, f, study.Check(p)) }, want...)
 	}
+}
+
+func TestPort(t *testing.T) {
+	p := compile(t, `(?<a>\d)\k<a>`)
+	shows(t, func(w io.Writer, f string) error { return Port(w, f, port.All(p.Tree)) }, "not possible", "written anew", "as it is", "(?P<a>", "differs", "refused")
+}
+
+func TestCompare(t *testing.T) {
+	a, b := compile(t, "a|ab"), compile(t, "ab|a")
+	shows(t, func(w io.Writer, f string) error { return Compare(w, f, sample.Compare(a, b, nil, 50, 5)) }, `"ab"`, "0-1", "0-2", "tried")
+	shows(t, func(w io.Writer, f string) error { return Compare(w, f, sample.Compare(a, a, nil, 50, 5)) }, "No difference")
 }

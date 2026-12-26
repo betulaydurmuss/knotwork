@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/betulaydurmuss/knotwork/internal/danger"
+	"github.com/betulaydurmuss/knotwork/internal/port"
+	"github.com/betulaydurmuss/knotwork/internal/sample"
 	"github.com/betulaydurmuss/knotwork/internal/study"
 )
 
@@ -81,4 +83,58 @@ func cell(format, s string) string {
 		return md(quoted(s))
 	}
 	return quoted(s)
+}
+
+// Port writes how a pattern fares with other engines.
+func Port(w io.Writer, format string, rs []port.Result) error {
+	if format == JSON {
+		return writeJSON(w, rs)
+	}
+	var b strings.Builder
+	var rows, notes [][]string
+	for _, r := range rs {
+		how := "as it is"
+		if !r.Works {
+			how = "not possible"
+		} else if r.Changed {
+			how = "written anew"
+		}
+		rows = append(rows, []string{r.Engine.Name, how, r.Pattern, r.Flags})
+		for _, p := range r.Refused {
+			notes = append(notes, []string{r.Engine.Name, "refused", p.What, p.Note})
+		}
+		for _, p := range r.Differs {
+			notes = append(notes, []string{r.Engine.Name, "differs", p.What, p.Note})
+		}
+	}
+	table(&b, format, []string{"engine", "works", "pattern", "flags"}, rows)
+	if len(notes) > 0 {
+		heading(&b, format, 2, "What to know")
+		table(&b, format, []string{"engine", "kind", "part", "note"}, notes)
+	}
+	return finish(w, &b)
+}
+
+// Compare writes how two patterns differ.
+func Compare(w io.Writer, format string, c sample.Comparison) error {
+	if format == JSON {
+		return writeJSON(w, c)
+	}
+	var b strings.Builder
+	if len(c.Differences) == 0 {
+		b.WriteString("No difference in " + plural(c.Tried, "text") + ". That is no proof that there is none.\n")
+	} else {
+		var rows [][]string
+		for _, d := range c.Differences {
+			rows = append(rows, []string{quoted(d.Text), span(d.A[0], d.A[1]), span(d.B[0], d.B[1])})
+		}
+		table(&b, format, []string{"text", "first", "second"}, rows)
+		b.WriteString("\n" + plural(c.Tried, "text") + " tried\n")
+	}
+	fmt.Fprintf(&b, "%d steps for the first, %d for the second", c.StepsA, c.StepsB)
+	if c.Stopped > 0 {
+		fmt.Fprintf(&b, "; %s took too long", plural(c.Stopped, "text"))
+	}
+	b.WriteString("\n")
+	return finish(w, &b)
 }
