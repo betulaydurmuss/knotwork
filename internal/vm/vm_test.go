@@ -1,0 +1,86 @@
+package vm
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/betulaydurmuss/knotwork/internal/prog"
+)
+
+func compile(t testing.TB, pattern, flags string) *prog.Prog {
+	t.Helper()
+	p, err := prog.Make(pattern, flags)
+	if err != nil {
+		t.Fatalf("%s: %v", pattern, err)
+	}
+	return p
+}
+
+// groups shows a result as texts, with - for groups that took no part.
+func groups(text string, res Result) string {
+	if res.Groups == nil {
+		return "none"
+	}
+	rs := []rune(text)
+	var out []string
+	for i := 0; i < len(res.Groups); i += 2 {
+		if res.Groups[i] < 0 {
+			out = append(out, "-")
+		} else {
+			out = append(out, string(rs[res.Groups[i]:res.Groups[i+1]]))
+		}
+	}
+	return strings.Join(out, ",")
+}
+
+// finds takes lines of pattern, text and groups.
+func finds(t *testing.T, flags string, cases [][3]string) {
+	t.Helper()
+	for _, x := range cases {
+		res, err := Match(compile(t, x[0], flags), []rune(x[1]), 0, Options{})
+		if got := groups(x[1], res); err != nil || got != x[2] {
+			t.Errorf("%s in %q: %s %v, want %s", x[0], x[1], got, err, x[2])
+		}
+	}
+}
+
+func TestMatch(t *testing.T) {
+	finds(t, "", [][3]string{
+		{"b+", "abbbc", "bbb"}, {"b+?", "abbbc", "b"}, {"a|ab", "ab", "a"}, {"(a|ab)(c|bcd)", "abcd", "abcd,a,bcd"}, {"a{2,3}", "aaaa", "aaa"}, {"a{2,3}?", "aaaa", "aa"}, {"a{0}b", "ab", "b"}, {"x*", "abc", ""},
+		{"[^a-c]+", "abcdé", "dé"}, {"q", "abc", "none"}, {"(?:ab)+c", "ababc", "ababc"}, {"", "a", ""}, {"a{3}", "aa", "none"},
+	})
+}
+
+func TestConditions(t *testing.T) {
+	finds(t, "", [][3]string{{"^a$", "a\n", "none"}, {`\bb`, "ab b", "b"}, {`\Bb`, "ab", "b"}, {`a\b`, "é a", "a"}, {`\Aab?\z`, "a", "a"}, {".", "\nx", "x"}})
+	finds(t, "m", [][3]string{{"^b$", "a\nb\nc", "b"}, {"^", "x", ""}, {"$", "", ""}})
+	finds(t, "s", [][3]string{{"a.b", "a\nb", "a\nb"}})
+}
+
+func TestLoops(t *testing.T) {
+	finds(t, "", [][3]string{
+		{"(a*)*", "b", ",-"}, {"(a*)+", "b", ","}, {"(z)((a+)?(b+)?(c))*", "zaacbbbcac", "zaacbbbcac,z,ac,a,-,c"}, {"(?:(a)|b)*", "ab", "ab,-"}, {"(|a)*", "aa", "aa,a"}, {"(a?){3}", "a", "a,"}, {"(?:a|(b))+?c", "abc", "abc,b"},
+		{"((a)|(b)){2}", "ab", "ab,b,-,b"},
+	})
+}
+
+func TestLimit(t *testing.T) {
+	text := []rune(strings.Repeat("a", 40) + "!")
+	res, err := Match(compile(t, "^(a+)+$", ""), text, 0, Options{Limit: 5000})
+	if !errors.Is(err, ErrLimit) || res.Steps < 5000 || res.Steps > 5001 || res.Groups != nil {
+		t.Errorf("%+v %v", res, err)
+	}
+}
+
+func TestRecord(t *testing.T) {
+	var got []string
+	res, err := Match(compile(t, "a*(ab)", ""), []rune("aab"), 0, Options{Record: func(e Event) {
+		got = append(got, fmt.Sprintf("%s%d-%d", e.Kind, e.Pos, e.To))
+	}})
+	want := "start0-0 choose0-0 take0-1 choose1-1 take1-2 choose2-2 fail2-2 back2-2 fail2-2 back1-1 take1-2 take2-3 found3-3"
+	if s := strings.Join(got, " "); err != nil || s != want || res.Steps != len(got) {
+		t.Errorf("%d %s", res.Steps, s)
+	}
+}
