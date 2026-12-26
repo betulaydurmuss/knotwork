@@ -55,3 +55,12 @@ func TestQuiet(t *testing.T) {
 		}
 	}
 }
+
+func TestFix(t *testing.T) {
+	for pattern, want := range map[string]string{"[A-z]b{0,}?[c]\\-": "[A-Za-z]b*?c-", "[\\w\\d_a]x": "[\\w]x", "ab": "ab", "x{1}y{1,}": "xy+", "www.example": `www\.example`} {
+		p, fs := found(t, pattern, "")
+		if got, _ := Fix(p.Tree, fs); got != want {
+			t.Errorf("%s: %s, want %s", pattern, got, want)
+		}
+	}
+}
