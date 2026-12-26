@@ -57,6 +57,34 @@ func init() {
 			})
 		},
 	})
+	rule(Rule{
+		ID: "KW204", Severity: Hint, Title: "a class of one character",
+		Why: "The brackets do nothing here.",
+		Bad: "[a]b", Good: "[.]b",
+		find: func(p *pass) {
+			p.each(syntax.Class, func(n *syntax.Node) {
+				if len(n.Items) != 1 || n.Not {
+					return
+				}
+				it := n.Items[0]
+				if s := string(p.Runes[it.From:it.To]); it.Escape || len(s) == 1 && wordy(it.Set) && it.Set.Size() == 1 {
+					p.fix(n.From, n.To, "the brackets are not needed", s)
+				}
+			})
+		},
+	})
+	rule(Rule{
+		ID: "KW205", Severity: Error, Title: "a class that takes nothing",
+		Why: "No character is in this class, so everything around it can never match.",
+		Bad: "a[]", Good: `a\[\]`,
+		find: func(p *pass) {
+			p.each(syntax.Class, func(n *syntax.Node) {
+				if len(n.Set) == 0 {
+					p.add(n.From, n.To, "no character fits here")
+				}
+			})
+		},
+	})
 }
 
 func (p *pass) items(f func(*syntax.Node, syntax.Item)) {
