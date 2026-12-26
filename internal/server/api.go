@@ -5,12 +5,14 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/betulaydurmuss/knotwork/internal/library"
 	"github.com/betulaydurmuss/knotwork/internal/lint"
 	"github.com/betulaydurmuss/knotwork/internal/port"
 	"github.com/betulaydurmuss/knotwork/internal/prog"
 	"github.com/betulaydurmuss/knotwork/internal/sample"
 	"github.com/betulaydurmuss/knotwork/internal/study"
 	"github.com/betulaydurmuss/knotwork/internal/subst"
+	"github.com/betulaydurmuss/knotwork/internal/suite"
 	"github.com/betulaydurmuss/knotwork/internal/syntax"
 )
 
@@ -34,6 +36,10 @@ type ask struct {
 
 func (s *Server) meta(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"version": s.opt.Version, "rules": lint.Rules(), "engines": port.Engines, "features": port.Table})
+}
+
+func (s *Server) library(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, library.All())
 }
 
 // body reads the body of a request.
@@ -138,4 +144,34 @@ func (s *Server) compare(w http.ResponseWriter, r *http.Request) {
 		}
 		return sample.Compare(p, other, append(a.Texts, a.Text), 300, 12), nil
 	})
+}
+
+// test runs tests, written like the file of the command line.
+func (s *Server) test(w http.ResponseWriter, r *http.Request) {
+	var raw json.RawMessage
+	if !body(w, r, &raw) {
+		return
+	}
+	f, err := suite.Read(raw)
+	if err != nil {
+		refuse(w, err)
+		return
+	}
+	if len(f.Tests) > maxTests {
+		refuse(w, errors.New("the panel runs at most 50 tests; use knotwork test for more"))
+		return
+	}
+	leave, ok := s.enter(r)
+	if !ok {
+		return
+	}
+	defer leave()
+	out := make([]suite.Outcome, len(f.Tests))
+	for i, t := range f.Tests {
+		if r.Context().Err() != nil {
+			return
+		}
+		out[i] = suite.Run(t)
+	}
+	writeJSON(w, http.StatusOK, out)
 }
