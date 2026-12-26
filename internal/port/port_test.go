@@ -1,10 +1,14 @@
 package port
 
 import (
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/betulaydurmuss/knotwork/internal/prog"
 	"github.com/betulaydurmuss/knotwork/internal/syntax"
+	"github.com/betulaydurmuss/knotwork/internal/vm"
 )
 
 func to(t *testing.T, pattern, flags, engine string) Result {
@@ -70,5 +74,42 @@ func TestTable(t *testing.T) {
 	}
 	if len(All(&syntax.Tree{Names: []string{""}})) != len(Engines) || Find("perl") != -1 {
 		t.Error("engines")
+	}
+}
+
+// What is written for Go is compiled and run by Go.
+func TestGoReadsIt(t *testing.T) {
+	texts := []string{"", "a", "ab-c", "x{2}y", "2024-05-01", "αβγ é", "foo\nbar", "a[b]&&", "€\x01"}
+	for _, pattern := range []string{`(?<y>\d{4})-(?P<m>\d\d)`, `\Afoo$|bar\z`, `\p{Script=Greek}+`, `x{2}|x{a}|{`, `\u20ac\cA`, `[a[&&]+`, `(?i)AB\-`, `[^]b|[]`, `\u{e9}|\x{3b1}`} {
+		p, err := prog.Make(pattern, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := To(p.Tree, Find("go"))
+		if !r.Works {
+			t.Fatalf("%+v", r)
+		}
+		flags := ""
+		if r.Flags != "" {
+			flags = "(?" + r.Flags + ")"
+		}
+		re, err := regexp.Compile(flags + r.Pattern)
+		if err != nil {
+			t.Errorf("%s: %v", r.Pattern, err)
+			continue
+		}
+		for _, text := range texts {
+			res, _ := vm.Match(p, []rune(text), 0, vm.Options{})
+			var want []int
+			for _, i := range re.FindStringSubmatchIndex(text) {
+				if i > 0 {
+					i = len([]rune(text[:i]))
+				}
+				want = append(want, i)
+			}
+			if !slices.Equal(res.Groups, want) {
+				t.Errorf("%s in %q: %v, want %v", r.Pattern, text, res.Groups, want)
+			}
+		}
 	}
 }
