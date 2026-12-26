@@ -50,6 +50,21 @@ func init() {
 			}
 		},
 	})
+	rule(Rule{
+		ID: "KW303", Severity: Hint, Title: "an empty branch",
+		Why: "It always fits. If the group may be missing, a ? behind it says so more clearly; if not, a | is left over.",
+		Bad: "^a(?:b|c|)$", Good: "^a(?:b|c)?$",
+		find: func(p *pass) {
+			p.each(syntax.Alternate, func(n *syntax.Node) {
+				for _, s := range n.Subs {
+					if s.Op == syntax.Empty {
+						p.add(n.From, n.To, "one of these branches is empty")
+						return
+					}
+				}
+			})
+		},
+	})
 }
 
 // word returns the text of a branch that is only made of characters.
