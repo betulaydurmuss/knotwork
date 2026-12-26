@@ -33,6 +33,31 @@ func init() {
 			})
 		},
 	})
+	rule(Rule{
+		ID: "KW403", Severity: Hint, Title: "a lazy loop at the very end",
+		Why: "Nothing follows that would make it take more, so it always takes as little as it may.",
+		Bad: `^\w+:.*?`, Good: `^\w+:.*?;`,
+		find: func(p *pass) {
+			n := p.Root
+			for n.Op == syntax.Concat || n.Op == syntax.Capture || n.Op == syntax.Group {
+				n = n.Subs[len(n.Subs)-1]
+			}
+			if n.Mode == syntax.Lazy && n.Min != n.Max {
+				p.add(n.From, n.To, "this takes as little as it may")
+			}
+		},
+	})
+	rule(Rule{
+		ID: "KW405", Severity: Hint, Title: "fits everywhere",
+		Why: "The pattern also takes the empty text, so it finds something at every position.",
+		Bad: `\d*`, Good: `\d+`,
+		find: func(p *pass) {
+			if least, _ := p.Root.Width(); least > 0 || p.conditions() {
+				return
+			}
+			p.add(0, len(p.Runes), "this also matches nothing at all")
+		},
+	})
 }
 
 // brace returns where the braces of a repeat start, or -1.
