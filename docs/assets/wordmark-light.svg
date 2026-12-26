@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="430" height="96" viewBox="0 0 430 96">
+  <g fill="none" stroke-width="8" stroke-linecap="round">
+    <path stroke="#b98b4e" d="M8 66C28 66 30 24 46 24s20 42 0 42-18-42 6-42"/>
+    <path stroke="#17402f" d="M52 24c18 0 16 42 38 42"/>
+  </g>
+  <text x="112" y="56" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="-1.5" fill="#17402f">knotwork</text>
+  <text x="114" y="80" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="16" fill="#5a6b64">watch a regular expression go back</text>
+</svg>
