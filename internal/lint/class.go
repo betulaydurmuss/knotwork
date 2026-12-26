@@ -85,6 +85,20 @@ func init() {
 			})
 		},
 	})
+	rule(Rule{
+		ID: "KW206", Severity: Hint, Title: "a dot between words",
+		Why: "A dot takes any character. In names such as example.com a full stop was probably meant.",
+		Bad: `^www.example`, Good: `^www\.example`,
+		find: func(p *pass) {
+			p.each(syntax.Concat, func(n *syntax.Node) {
+				for i := 2; i < len(n.Subs)-2; i++ {
+					if p.Text(n.Subs[i]) == "." && plain(n.Subs[i-2]) && plain(n.Subs[i-1]) && plain(n.Subs[i+1]) && plain(n.Subs[i+2]) {
+						p.fix(n.Subs[i].From, n.Subs[i].To, "this takes any character, not only a full stop", `\.`)
+					}
+				}
+			})
+		},
+	})
 }
 
 func (p *pass) items(f func(*syntax.Node, syntax.Item)) {
