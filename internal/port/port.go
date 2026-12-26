@@ -76,7 +76,7 @@ type edit struct {
 
 // To writes a pattern for an engine.
 func To(t *syntax.Tree, engine int) Result {
-	r := Result{Engine: Engines[engine], Flags: t.Flags, Refused: []Problem{}, Differs: []Problem{}}
+	r := Result{Engine: Engines[engine], Flags: t.Flags, Refused: []Problem{}, Differs: differs(t, engine)}
 	var edits []edit
 	for _, u := range uses(t) {
 		ok, note := reads(u.What, engine)
@@ -268,4 +268,73 @@ func escape(r rune, engine string) string {
 		return "(?:" + string(r) + ")"
 	}
 	return `\x{` + hex(0) + "}"
+}
+
+// differs finds what an engine reads but means in another way.
+func differs(t *syntax.Tree, engine int) []Problem {
+	id := Engines[engine].ID
+	out := []Problem{}
+	seen := map[string]bool{}
+	add := func(n *syntax.Node, what, note string) {
+		if !seen[what] {
+			seen[what] = true
+			out = append(out, Problem{n.From, n.To, what, note})
+		}
+	}
+	for _, n := range t.Nodes {
+		text := t.Text(n)
+		switch n.Op {
+		case syntax.Class:
+			class(n, text, id, add)
+		case syntax.Word, syntax.NotWord:
+			if id == "python" || id == "dotnet" || id == "rust" {
+				add(n, text, "letters of all alphabets make up words, not only a to z")
+			}
+		case syntax.LineStart, syntax.LineEnd:
+			if id == "java" {
+				add(n, text, "a next-line character, U+0085, ends lines too, and a carriage return with a line feed counts as one")
+			} else if id != "js" {
+				add(n, text, "lines end at a line feed; here also at a carriage return and U+2028")
+			}
+		case syntax.Backref:
+			if id != "js" && !Engines[engine].Linear {
+				add(n, text, "it fails if its group took no part; here it fits and takes nothing")
+			}
+		case syntax.Repeat:
+			if id != "js" && n.Max != 1 && forgets(n) {
+				add(n, text, "groups keep what they took in an earlier turn; here each turn starts without")
+			}
+		}
+	}
+	return out
+}
+
+func class(n *syntax.Node, text, id string, add func(*syntax.Node, string, string)) {
+	if text == "." && !n.Set.Has('\n') && id != "js" && id != "java" {
+		add(n, ".", "it takes everything but a line feed; here also no carriage return and no U+2028")
+	}
+	lower := strings.ToLower(text)
+	wide := id == "python" || id == "dotnet" || id == "rust"
+	for _, s := range []struct{ esc, note string }{
+		{`\d`, "digits of all alphabets count, not only 0 to 9"},
+		{`\w`, "letters of all alphabets count, not only a to z"},
+	} {
+		if wide && strings.Contains(lower, s.esc) {
+			add(n, s.esc, s.note)
+		}
+	}
+	if strings.Contains(lower, `\s`) && (id == "go" || id == "pcre" || id == "java") {
+		add(n, `\s`, "only the blanks of ASCII count, not a no-break space and its like")
+	}
+}
+
+// forgets tells whether a loop holds a group that a turn may leave out.
+func forgets(n *syntax.Node) bool {
+	found := false
+	n.Subs[0].Walk(func(s *syntax.Node) {
+		if s.Op == syntax.Alternate || s.Op == syntax.Repeat && s.Min == 0 {
+			s.Walk(func(c *syntax.Node) { found = found || c.Op == syntax.Capture })
+		}
+	})
+	return found
 }

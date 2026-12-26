@@ -47,6 +47,21 @@ func TestRefused(t *testing.T) {
 	}
 }
 
+func TestDiffers(t *testing.T) {
+	what := func(pattern, flags, engine string) string {
+		var out []string
+		for _, p := range to(t, pattern, flags, engine).Differs {
+			out = append(out, p.What)
+		}
+		return strings.Join(out, " ")
+	}
+	for _, x := range [][4]string{{`\d+[\w-]\b`, "", "python", `\d \w \b`}, {`\d+\w\b.`, "", "js", ""}, {`.\s`, "", "go", `. \s`}, {"^a", "m", "pcre", "^"}, {"^a", "m", "java", "^"}, {`(?:(a)|b)*\1`, "", "java", `(?:(a)|b)* \1`}, {"(a)*", "", "java", ""}} {
+		if got := what(x[0], x[1], x[2]); got != x[3] {
+			t.Errorf("%s for %s: %s", x[0], x[2], got)
+		}
+	}
+}
+
 func TestTable(t *testing.T) {
 	for _, f := range Table {
 		if len(f.Reads) != len(Engines) || strings.Trim(f.Reads, "yn") != "" {
