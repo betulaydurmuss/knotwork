@@ -1,0 +1,122 @@
+package syntax
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
+
+// write shows a tree in one line.
+func write(n *Node) string {
+	var subs []string
+	for _, s := range n.Subs {
+		subs = append(subs, write(s))
+	}
+	in := strings.Join(subs, " ")
+	switch n.Op {
+	case Char:
+		if n.Fold {
+			return string(n.Rune) + "/i"
+		}
+		return string(n.Rune)
+	case Class:
+		return fmt.Sprintf("set%d", n.Set.Size())
+	case Repeat:
+		return fmt.Sprintf("%s{%d,%d %s}", in, n.Min, n.Max, n.Mode)
+	case Capture:
+		return fmt.Sprintf("(%d%s %s)", n.Num, n.Name, in)
+	case Backref:
+		return fmt.Sprintf(`\%d`, n.Num)
+	case Look:
+		return fmt.Sprintf("look(behind=%v not=%v %s)", n.Behind, n.Not, in)
+	case Concat:
+		return "[" + in + "]"
+	case Alternate:
+		return "<" + strings.Join(subs, " | ") + ">"
+	}
+	return strings.TrimSpace(string(n.Op) + " " + in)
+}
+
+func reads(t *testing.T, flags string, cases map[string]string) {
+	t.Helper()
+	for src, want := range cases {
+		tr, err := Parse(src, flags)
+		if err != nil {
+			t.Errorf("%s: %v", src, err)
+		} else if got := write(tr.Root); got != want {
+			t.Errorf("%s\n got %s\nwant %s", src, got, want)
+		}
+	}
+}
+
+func refuses(t *testing.T, cases map[string]string) {
+	t.Helper()
+	for src, want := range cases {
+		if tr, err := Parse(src, ""); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v %v, want %q", src, tr, err, want)
+		}
+	}
+}
+
+func TestParse(t *testing.T) {
+	reads(t, "", map[string]string{
+		"":                          "empty",
+		"ab|c|":                     "<[a b] | c | empty>",
+		"a*b+?c?+":                  "[a{0,-1 greedy} b{1,-1 lazy} c{0,1 possessive}]",
+		"a{2}b{3,}?":                "[a{2,2 greedy} b{3,-1 lazy}]",
+		"a{b,}{":                    "[a { b , } {]",
+		"(a)(?:b)(?<n>c)(?P<m_1>d)": "[(1 a) group b (2n c) (3m_1 d)]",
+		`\1(a)\k<n>(?<n>b)(?P=n)`:   `[\1 (1 a) \2 (2n b) \2]`,
+		`^\bx\B$\A\z`:               "[textstart word x notword textend textstart textend]",
+		"é\U0001F600":               "[é \U0001F600]",
+	})
+}
+
+func TestEscapes(t *testing.T) {
+	reads(t, "", map[string]string{
+		`\n\t\0\x41\u00e9\u{1F600}\x{42}\cJ\.\-`: "[\n \t \x00 A é \U0001F600 B \n . -]",
+		`\d\D\w\W`:                               "[set10 set1114102 set63 set1114049]",
+		`[a-c\d_.-]`:                             "set16",
+		`[^a]`:                                   "set1114111",
+		`[\b\]\\^-]`:                             "set5",
+		`[]a`:                                    "[set0 a]",
+	})
+}
+
+func TestFlags(t *testing.T) {
+	reads(t, "i", map[string]string{"a1[a-c]": "[a/i 1 set6]"})
+	reads(t, "ms", map[string]string{"^.$": "[linestart set1114112 lineend]"})
+	reads(t, "", map[string]string{})
+	for _, f := range []string{"g", "ii"} {
+		if _, err := Parse("a", f); err == nil {
+			t.Errorf("took the flags %s", f)
+		}
+	}
+}
+
+func TestMistakes(t *testing.T) {
+	refuses(t, map[string]string{
+		"a(b": "position 1: this ( is never closed", "a)": "position 1: this ) closes nothing", "*a": "nothing in front", "a|+": "position 2: there is nothing in front", "a**": "position 2: a repeat cannot", "a{2}{3}": "cannot be repeated",
+		"{2}": "nothing in front", "a{3,2}": "smaller", "a{100001}": "too large", "^*": "takes no characters", "[a": "position 0: this [ is never closed", "[b-a]": "wrong way round", `[\d-z]`: "both ends", `[a-\d]`: "both ends", "[a-": "never closed",
+		`\`: "a backslash needs", `[\`: "a backslash needs", `\q`: "means nothing", `\8`: "no such group", `(a)\2`: "position 3: there is no such group", `\k<x>`: "no group called x", `\k`: "needs the name", "(?<1>a)": "a name made of", "(?<a>b)(?<a>c)": "two groups",
+		"(?q)": "no group that starts", `\x4`: "2 hex", `\x{`: "in braces", `\u{110000}`: "no such character", `\uD800`: "no such character",
+		`\01`: "octal", `\c1`: "needs a letter", "\xff": "UTF-8", strings.Repeat("(", 201): "too deep", strings.Repeat("a", 10001): "too long",
+	})
+}
+
+func TestPlaces(t *testing.T) {
+	tr, err := Parse("é(b|c)+d", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for i, n := range tr.Nodes {
+		if n.ID != i {
+			t.Error("the order of the nodes")
+		}
+		got = append(got, tr.Text(n))
+	}
+	if s := strings.Join(got, " "); s != "é(b|c)+d é (b|c)+ (b|c) b|c b c d" {
+		t.Error(s)
+	}
+}
