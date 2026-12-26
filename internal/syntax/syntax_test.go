@@ -156,3 +156,21 @@ func TestWidth(t *testing.T) {
 		}
 	}
 }
+
+func FuzzParse(f *testing.F) {
+	f.Add(`(?i)a(?<n>[^\d-]|\p{L}{2,3}?)*\k<n>(?=x)`, "")
+	f.Fuzz(func(t *testing.T, s, flags string) {
+		tr, err := Parse(s, flags)
+		if (tr == nil) == (err == nil) {
+			t.Error("neither a tree nor a mistake")
+		}
+		if err != nil {
+			return
+		}
+		for _, n := range tr.Nodes {
+			if n.From < 0 || n.To < n.From || n.To > len(tr.Runes) {
+				t.Errorf("%s at %d to %d", n.Op, n.From, n.To)
+			}
+		}
+	})
+}
