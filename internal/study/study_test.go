@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/betulaydurmuss/knotwork/internal/danger"
 	"github.com/betulaydurmuss/knotwork/internal/prog"
 )
 
@@ -42,5 +43,21 @@ func TestDebug(t *testing.T) {
 	}
 	if _, err := Debug(compile(t, "a"), strings.Repeat("a", MaxText+1), 0, 5); err == nil {
 		t.Error("took a text that is too long")
+	}
+}
+
+func TestCheck(t *testing.T) {
+	s := Check(compile(t, "^(a+)+[b]$"))
+	if s.Report.Verdict != danger.Explodes || s.Fixed != "^(a+)+b$" || len(s.Straight) != len(s.Report.Runs) || s.Straight[len(s.Straight)-1] > 1000 {
+		t.Errorf("%+v", s)
+	}
+	if s := Check(compile(t, "^a$")); s.Straight != nil || s.Fixed != "" || len(s.Findings) != 0 {
+		t.Errorf("%+v", s)
+	}
+}
+
+func TestExamples(t *testing.T) {
+	if got := Examples(compile(t, `\d{3}`), 4); len(got) != 4 {
+		t.Error(got)
 	}
 }

@@ -6,9 +6,12 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/betulaydurmuss/knotwork/internal/danger"
 	"github.com/betulaydurmuss/knotwork/internal/explain"
+	"github.com/betulaydurmuss/knotwork/internal/lint"
 	"github.com/betulaydurmuss/knotwork/internal/nfa"
 	"github.com/betulaydurmuss/knotwork/internal/prog"
+	"github.com/betulaydurmuss/knotwork/internal/sample"
 	"github.com/betulaydurmuss/knotwork/internal/syntax"
 	"github.com/betulaydurmuss/knotwork/internal/trace"
 	"github.com/betulaydurmuss/knotwork/internal/vm"
@@ -125,3 +128,34 @@ func Debug(p *prog.Prog, s string, from, events int) (*Look, error) {
 	l.Straight = Line(p, text)
 	return l, nil
 }
+
+// Safety is what the checks say about a pattern.
+type Safety struct {
+	Report   danger.Report  `json:"report"`
+	Findings []lint.Finding `json:"findings"`
+	Fixed    string         `json:"fixed,omitempty"` // with all repairs made
+	// Straight holds the steps of the engine that never goes back, for the
+	// same texts as the runs of the report.
+	Straight []int `json:"straight,omitempty"`
+}
+
+// Check runs the checks on a pattern.
+func Check(p *prog.Prog) Safety {
+	fs, r := lint.Check(p)
+	s := Safety{Report: r, Findings: fs}
+	if fixed, n := lint.Fix(p.Tree, fs); n > 0 {
+		s.Fixed = fixed
+	}
+	a, err := nfa.Build(p.Tree, false)
+	if err != nil || r.Attack == nil {
+		return s
+	}
+	for _, run := range r.Runs {
+		turns := (run.Length - len([]rune(r.Attack.Text(0)))) / len([]rune(r.Attack.Pump))
+		s.Straight = append(s.Straight, a.Run([]rune(r.Attack.Text(turns))).Steps)
+	}
+	return s
+}
+
+// Examples makes texts up that a pattern takes.
+func Examples(p *prog.Prog, most int) []string { return sample.Fitting(p, 1, most) }
