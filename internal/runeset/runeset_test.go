@@ -4,6 +4,7 @@ import (
 	"math/rand/v2"
 	"slices"
 	"testing"
+	"unicode"
 )
 
 func TestOf(t *testing.T) {
@@ -34,6 +35,15 @@ func TestOperations(t *testing.T) {
 		}
 		if a.Size()+not.Size() != Max+1 {
 			t.Fatalf("%v: sizes", a)
+		}
+	}
+}
+
+func TestTable(t *testing.T) {
+	s := Table(unicode.Lu)
+	for r := range rune(0x3000) {
+		if s.Has(r) != unicode.Is(unicode.Lu, r) {
+			t.Fatalf("%U", r)
 		}
 	}
 }

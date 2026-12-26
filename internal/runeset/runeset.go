@@ -42,6 +42,27 @@ func Runes(rs ...rune) Set {
 	return Of(out...)
 }
 
+// Table makes a set of a table of the unicode package.
+func Table(t *unicode.RangeTable) Set {
+	var out []Range
+	add := func(lo, hi, stride rune) {
+		if stride == 1 {
+			out = append(out, Range{lo, hi})
+			return
+		}
+		for r := lo; r <= hi; r += stride {
+			out = append(out, Range{r, r})
+		}
+	}
+	for _, r := range t.R16 {
+		add(rune(r.Lo), rune(r.Hi), rune(r.Stride))
+	}
+	for _, r := range t.R32 {
+		add(rune(r.Lo), rune(r.Hi), rune(r.Stride)) //nolint:gosec // runes fit
+	}
+	return Of(out...)
+}
+
 // Has tells whether a character is in the set.
 func (s Set) Has(r rune) bool {
 	i := sort.Search(len(s), func(i int) bool { return s[i].Hi >= r })
