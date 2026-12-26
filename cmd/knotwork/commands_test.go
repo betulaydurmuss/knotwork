@@ -47,3 +47,11 @@ func TestExplainCommand(t *testing.T) {
 func TestCheckCommand(t *testing.T) {
 	try(t, []use{{"check ^(a+)+$", 1, "KW101"}, {"check ^a$", 0, "No text was found"}, {"check ab{1}", 0, "KW401"}, {"check -strict ab{1}", 1, "KW401"}, {"check -use e-mail", 0, "No text"}})
 }
+
+func TestPortCommand(t *testing.T) {
+	try(t, []use{{"port (?<a>b)", 0, "Python re"}, {"port -to python (?<a>b)", 0, "(?P<a>b)"}, {"port -to go a(?=b)", 1, "not possible"}, {"port -to perl a", 1, "no engine"}})
+}
+
+func TestCompareCommand(t *testing.T) {
+	try(t, []use{{`compare \d+ [0-9]+ x`, 0, "No difference"}, {"compare a|ab ab|a", 1, `"ab"`}, {"compare a", 1, "second pattern is missing"}, {"compare a (", 1, "the second pattern: "}, {"compare -tries -1 a b", 1, "-tries"}})
+}
