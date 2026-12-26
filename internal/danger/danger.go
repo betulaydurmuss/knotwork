@@ -1,6 +1,7 @@
 package danger
 
 import (
+	"math"
 	"strings"
 
 	"github.com/betulaydurmuss/knotwork/internal/nfa"
@@ -78,10 +79,20 @@ func Check(p *prog.Prog) Report {
 			return r
 		}
 	}
-	if s.work < 0 {
+	best := none
+	s.work = maxWork
+	for i, l := range s.growing() {
+		if i == maxLeads {
+			break
+		}
+		if r, ok := slow(p, g, l); ok && r.Power > best.Power {
+			best = r
+		}
+	}
+	if best.Power == 0 && s.work < 0 {
 		return Report{Verdict: Unknown, Node: -1}
 	}
-	return none
+	return best
 }
 
 func run(p *prog.Prog, a Attack, turns, limit int) Point {
@@ -128,6 +139,31 @@ func explodes(p *prog.Prog, g *graph, l lead) (Report, bool) {
 	// The steps have to grow by a factor, not only by an amount.
 	early, late := float64(r.Runs[n-4].Steps)/float64(r.Runs[n-7].Steps), float64(r.Runs[n-2].Steps)/float64(r.Runs[n-5].Steps)
 	return r, r.Runs[n-1].Stopped && early > 1.5 && late > 1.5
+}
+
+// slow measures the power with which the steps grow.
+func slow(p *prog.Prog, g *graph, l lead) (Report, bool) {
+	a := worst(p, l, g.sets[l.state], 20)
+	r := Report{Verdict: Slow, Attack: &a, Node: blame(p.Tree, g.nodes[l.state])}
+	for _, turns := range []int{5, 10, 20, 40, 80, 160, 320} {
+		pt := run(p, a, turns, stepLimit)
+		if pt.Stopped {
+			break
+		}
+		r.Runs = append(r.Runs, pt)
+	}
+	n := len(r.Runs)
+	if n < 3 {
+		return r, false
+	}
+	x, y := r.Runs[n-2], r.Runs[n-1]
+	power := math.Log(float64(y.Steps)/float64(x.Steps)) / math.Log(float64(y.Length)/float64(x.Length))
+	if r.Power = int(math.Round(power)); r.Power < 2 {
+		return r, false
+	}
+	res, err := vm.Match(p, []rune(a.Text(40)), 0, vm.Options{Limit: stepLimit, Here: true})
+	r.Search = err == nil && res.Steps < 40*len(a.Text(40))/4
+	return r, true
 }
 
 // blame finds the outermost repeat around a node whose turns have no limit.

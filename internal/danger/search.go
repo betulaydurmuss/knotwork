@@ -149,6 +149,33 @@ func (s *seeker) exploding() []lead {
 	return out
 }
 
+// growing looks for two loops, one behind the other, that can share a word:
+// each turn can belong to the first or to the second.
+func (s *seeker) growing() []lead {
+	var out []lead
+	done := map[[2]int]bool{}
+	for p := range s.next {
+		if s.loop[p] < 0 {
+			continue
+		}
+		for q := 1; q < len(s.next); q++ {
+			one, two := s.loop[p], s.loop[q]
+			pair := [2]int{one, two}
+			if two < 0 || one == two || done[pair] || len(s.sets[p].And(s.sets[q])) == 0 {
+				continue
+			}
+			pump, ok := s.word(trip{at: [3]int{p, p, q}}, trip{at: [3]int{p, q, q}}, 3, func(w, state int) bool {
+				return w == 1 || w == 0 && s.loop[state] == one || w == 2 && s.loop[state] == two
+			})
+			if ok {
+				done[pair] = true
+				out = append(out, lead{s.prefix(p), pump, max(p, q), false})
+			}
+		}
+	}
+	return out
+}
+
 // strange returns characters that may end a match early.
 func strange(set runeset.Set) []string {
 	out := []string{"", "!", "\n", "\x00", "a", "0", " "}
