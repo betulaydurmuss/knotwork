@@ -1,6 +1,7 @@
 package lint
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/betulaydurmuss/knotwork/internal/runeset"
@@ -16,6 +17,28 @@ func init() {
 			p.items(func(_ *syntax.Node, it syntax.Item) {
 				if len(it.Set) == 1 && it.Set[0] == (runeset.Range{Lo: 'A', Hi: 'z'}) {
 					p.fix(it.From, it.To, "this range also takes [ \\ ] ^ _ and `", "A-Za-z")
+				}
+			})
+		},
+	})
+	rule(Rule{
+		ID: "KW202", Severity: Hint, Title: "said twice in a class",
+		Why: "The other entries of the class take these characters already.",
+		Bad: `[\w\d]`, Good: `[\w-]`,
+		find: func(p *pass) {
+			p.each(syntax.Class, func(n *syntax.Node) {
+				items := slices.Clone(n.Items)
+				for i := len(items) - 1; i >= 0; i-- {
+					var rest runeset.Set
+					for j, o := range items {
+						if j != i {
+							rest = runeset.Union(rest, o.Set)
+						}
+					}
+					if len(items) > 1 && items[i].Set.And(rest).Size() == items[i].Set.Size() {
+						p.fix(items[i].From, items[i].To, "the rest of the class takes this already", "")
+						items = slices.Delete(items, i, i+1)
+					}
 				}
 			})
 		},
