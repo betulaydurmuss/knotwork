@@ -3,6 +3,8 @@ package vm
 import (
 	"errors"
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -117,5 +119,28 @@ func TestRecord(t *testing.T) {
 	want := "start0-0 choose0-0 take0-1 choose1-1 take1-2 choose2-2 fail2-2 back2-2 fail2-2 back1-1 take1-2 take2-3 found3-3"
 	if s := strings.Join(got, " "); err != nil || s != want || res.Steps != len(got) {
 		t.Errorf("%d %s", res.Steps, s)
+	}
+}
+
+// The package regexp of Go serves as a second opinion where both mean the
+// same.
+func TestAgainstGo(t *testing.T) {
+	texts := []string{"", "a", "ab", "aab", "abab", "b\na", "abcabc", "aaabbb", "caab", "a-b_c 12", "éa"}
+	for _, pattern := range []string{"a", "a*b", "(a|b)*c", "(a+)(b+)", "(?:a|ab)(?:c|bcd)?", "a??b", "[^a]+", `\w+\s\d`, `\bb`, "(a)|(b)", "^a|b$", "(?m)^a$", "a{2}b{1,2}", "(ab){2}", "(?i)B+", "(a|ab)(b?)", ".*b", "(.)(.)", `\pL+`} {
+		ours := strings.Replace(pattern, `\pL`, `\p{L}`, 1)
+		std, p := regexp.MustCompile(pattern), compile(t, ours, "")
+		for _, text := range texts {
+			res, _ := Match(p, []rune(text), 0, Options{})
+			var want []int
+			for _, i := range std.FindStringSubmatchIndex(text) {
+				if i > 0 {
+					i = len([]rune(text[:i]))
+				}
+				want = append(want, i)
+			}
+			if !slices.Equal(res.Groups, want) {
+				t.Errorf("%s in %q: %v, want %v", pattern, text, res.Groups, want)
+			}
+		}
 	}
 }
