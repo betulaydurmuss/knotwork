@@ -95,7 +95,8 @@ func TestEscapes(t *testing.T) {
 func TestFlags(t *testing.T) {
 	reads(t, "i", map[string]string{"a1[a-c]": "[a/i 1 set6]", "(?-i:a)b": "[group a b/i]"})
 	reads(t, "ms", map[string]string{"^.$": "[linestart set1114112 lineend]"})
-	reads(t, "", map[string]string{"(?i)a": "a/i", "(?i:a)b": "[group a/i b]", "(?s-m:.)": "group set1114112"})
+	reads(t, "x", map[string]string{"a b # c\n [ ] \\ d +": "[a b set1   d{1,-1 greedy}]"})
+	reads(t, "", map[string]string{"(?i)a": "a/i", "(?i:a)b": "[group a/i b]", "a(?#b)c": "[a c]", "(?s-m:.)": "group set1114112"})
 	for _, f := range []string{"g", "ii"} {
 		if _, err := Parse("a", f); err == nil {
 			t.Errorf("took the flags %s", f)
@@ -108,7 +109,7 @@ func TestMistakes(t *testing.T) {
 		"a(b": "position 1: this ( is never closed", "a)": "position 1: this ) closes nothing", "*a": "nothing in front", "a|+": "position 2: there is nothing in front", "a**": "position 2: a repeat cannot", "a{2}{3}": "cannot be repeated",
 		"{2}": "nothing in front", "a{3,2}": "smaller", "a{100001}": "too large", "^*": "takes no characters", "(?=a)+": "takes no characters", "[a": "position 0: this [ is never closed", "[b-a]": "wrong way round", `[\d-z]`: "both ends", `[a-\d]`: "both ends", "[a-": "never closed",
 		`\`: "a backslash needs", `[\`: "a backslash needs", `\q`: "means nothing", `\8`: "no such group", `(a)\2`: "position 3: there is no such group", `\k<x>`: "no group called x", `\k`: "needs the name", "(?<1>a)": "a name made of", "(?<a>b)(?<a>c)": "two groups",
-		"(?q)": "no group that starts", "a(?i)": "only stand at the start", `\p{Klingon}`: "no property", `\pL`: "in braces", `\p{L`: "never closed", `\p{Age=5}`: "are written", `\x4`: "2 hex", `\x{`: "in braces", `\u{110000}`: "no such character", `\uD800`: "no such character",
+		"(?q)": "no group that starts", "a(?i)": "only stand at the start", "(?#a": "comment is never closed", `\p{Klingon}`: "no property", `\pL`: "in braces", `\p{L`: "never closed", `\p{Age=5}`: "are written", `\x4`: "2 hex", `\x{`: "in braces", `\u{110000}`: "no such character", `\uD800`: "no such character",
 		`\01`: "octal", `\c1`: "needs a letter", "\xff": "UTF-8", strings.Repeat("(", 201): "too deep", strings.Repeat("a", 10001): "too long", "(?i": "never closed", "(?-:a)": "no group that",
 	})
 }

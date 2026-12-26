@@ -113,6 +113,29 @@ func (p *parser) take(s string) bool {
 	return true
 }
 
+// skip leaves out comments, and blanks with the flag x.
+func (p *parser) skip() {
+	for p.pos < len(p.src) {
+		switch from := p.pos; {
+		case p.take("(?#"):
+			for !p.take(")") {
+				if p.pos++; p.pos >= len(p.src) {
+					p.fail(from, "the comment is never closed")
+				}
+			}
+			p.use(Comment, from)
+		case p.has("x") && strings.ContainsRune(" \t\r\n\f\v", p.src[p.pos]):
+			p.pos++
+		case p.has("x") && p.src[p.pos] == '#':
+			for p.pos < len(p.src) && p.src[p.pos] != '\n' {
+				p.pos++
+			}
+		default:
+			return
+		}
+	}
+}
+
 func (p *parser) alternate() *Node {
 	if p.depth++; p.depth > maxDepth {
 		p.fail(p.pos, "the groups are nested too deep")
@@ -133,6 +156,7 @@ func (p *parser) concat() *Node {
 	from := p.pos
 	var subs []*Node
 	for {
+		p.skip()
 		if p.pos == len(p.src) || p.next("|") || p.next(")") {
 			break
 		}
@@ -149,6 +173,7 @@ func (p *parser) concat() *Node {
 
 // repeat reads what may follow an atom.
 func (p *parser) repeat(n *Node) *Node {
+	p.skip()
 	from := p.pos
 	low, high := 0, Endless
 	switch {
@@ -173,6 +198,7 @@ func (p *parser) repeat(n *Node) *Node {
 		out.Mode = Possessive
 	}
 	out.To = p.pos
+	p.skip()
 	if at := p.pos; p.take("*") || p.take("+") || p.take("?") {
 		p.fail(at, "a repeat cannot be repeated; put the first one into (?:...)")
 	}
