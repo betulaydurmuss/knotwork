@@ -109,6 +109,21 @@ func init() {
 			})
 		},
 	})
+	rule(Rule{
+		ID: "KW307", Severity: Error, Title: "nothing is left to take",
+		Why: "The loop takes all of these characters and never gives one back.",
+		Bad: `^\d++\d`, Good: `^\d++x`,
+		find: func(p *pass) {
+			p.neighbours(func(a, b *syntax.Node) {
+				if a.Mode != syntax.Possessive || a.Max != syntax.Endless || !one(a.Subs[0]) || !one(b) {
+					return
+				}
+				if x, y := chars(a.Subs[0]), chars(b); y.Size() > 0 && x.And(y).Size() == y.Size() {
+					p.add(a.From, b.To, "the loop leaves nothing for what follows")
+				}
+			})
+		},
+	})
 }
 
 // word returns the text of a branch that is only made of characters.
