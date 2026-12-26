@@ -141,3 +141,45 @@ func (n *Node) Walk(f func(*Node)) {
 		s.Walk(f)
 	}
 }
+
+// Width returns the least and the most characters a node takes; most is
+// Endless without a limit.
+func (n *Node) Width() (least, most int) {
+	switch n.Op {
+	case Char, Class:
+		return 1, 1
+	case Backref:
+		return 0, Endless
+	case Capture, Group, Atomic:
+		return n.Subs[0].Width()
+	case Repeat:
+		lo, hi := n.Subs[0].Width()
+		if n.Max == Endless && hi != 0 || hi == Endless && n.Max != 0 {
+			return lo * n.Min, Endless
+		}
+		return lo * n.Min, hi * max(n.Max, 0)
+	case Concat:
+		for _, s := range n.Subs {
+			lo, hi := s.Width()
+			if least += lo; hi == Endless || most == Endless {
+				most = Endless
+			} else {
+				most += hi
+			}
+		}
+		return least, most
+	case Alternate:
+		for i, s := range n.Subs {
+			lo, hi := s.Width()
+			if i == 0 || lo < least {
+				least = lo
+			}
+			if hi == Endless || most == Endless {
+				most = Endless
+			} else {
+				most = max(most, hi)
+			}
+		}
+	}
+	return least, most
+}

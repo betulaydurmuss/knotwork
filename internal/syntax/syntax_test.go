@@ -144,3 +144,15 @@ func TestUses(t *testing.T) {
 		t.Error(s)
 	}
 }
+
+func TestWidth(t *testing.T) {
+	for src, want := range map[string][2]int{"abc": {3, 3}, "a|bcd|": {0, 3}, "a{2,5}": {2, 5}, "a*b": {1, Endless}, "(a|bc)+": {1, Endless}, `(a)\1`: {1, Endless}, "(?=abc)": {0, 0}, "(?:)*": {0, 0}, "(a*){0}": {0, 0}, "(?>ab?)": {1, 2}} {
+		tr, err := Parse(src, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if lo, hi := tr.Root.Width(); lo != want[0] || hi != want[1] {
+			t.Errorf("%s: %d %d", src, lo, hi)
+		}
+	}
+}
