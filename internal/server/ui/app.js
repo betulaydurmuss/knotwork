@@ -6,13 +6,17 @@ import { meaning } from "./meaning.js";
 import { safety } from "./safety.js";
 import { engines } from "./engines.js";
 import { compare } from "./compare.js";
+import { tests } from "./tests.js";
+import { library } from "./library.js";
+import { rules } from "./rules.js";
+import { about } from "./about.js";
 
 // A page draws itself into a node. If it returns a function, that one is
 // called when the pattern or the text changes; otherwise the page does not
 // depend on them.
 const pages = {
   debug: ["Debugger", debug], matches: ["Matches", matches], meaning: ["Meaning", meaning], safety: ["Safety", safety], engines: ["Engines", engines],
-  compare: ["Compare", compare],
+  compare: ["Compare", compare], tests: ["Tests", tests], library: ["Library", library], rules: ["Rules", rules], about: ["About", about],
 };
 
 const main = document.getElementById("main");
