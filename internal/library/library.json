@@ -1,0 +1,223 @@
+{
+  "tests": [
+    {
+      "name": "integer",
+      "pattern": "^[+-]?\\d+$",
+      "match": ["0", "-12", "+7"],
+      "reject": ["", "1.5", "--1"],
+      "safe": "steady"
+    },
+    {
+      "name": "decimal",
+      "pattern": "^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[eE][+-]?\\d+)?$",
+      "match": ["1", "-1.5", ".5", "2e10", "1.0E-3"],
+      "reject": ["1.", "e5", "1.2.3", ""],
+      "safe": "steady"
+    },
+    {
+      "name": "hex-colour",
+      "pattern": "^#(?:[0-9a-fA-F]{3,4}|(?:[0-9a-fA-F]{2}){3,4})$",
+      "match": ["#fff", "#FF8800", "#ff880080"],
+      "reject": ["fff", "#ff", "#ff880", "#ggg"],
+      "safe": "steady"
+    },
+    {
+      "name": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)$",
+      "match": ["192.0.2.1", "255.255.255.255", "0.0.0.0"],
+      "reject": ["256.1.1.1", "1.2.3", "01.2.3.4", "1.2.3.4.5"],
+      "safe": "steady"
+    },
+    {
+      "name": "ipv4-cidr",
+      "pattern": "^(?<address>(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d))/(?<bits>3[0-2]|[12]?\\d)$",
+      "groups": {
+        "192.0.2.0/24": {
+          "address": "192.0.2.0",
+          "bits": "24"
+        }
+      },
+      "match": ["192.0.2.0/24", "0.0.0.0/0"],
+      "reject": ["192.0.2.0", "192.0.2.0/33", "192.0.2.0/"],
+      "safe": "steady"
+    },
+    {
+      "name": "mac-address",
+      "pattern": "^[0-9a-fA-F]{2}([:-])(?:[0-9a-fA-F]{2}\\1){4}[0-9a-fA-F]{2}$",
+      "match": ["00:00:5e:00:53:01", "00-00-5E-00-53-01"],
+      "reject": ["00:00:5e:00:53", "00:00-5e:00:53:01"],
+      "safe": "steady"
+    },
+    {
+      "name": "host-name",
+      "pattern": "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+      "flags": "i",
+      "match": ["example.com", "a", "my-host.example.org"],
+      "reject": ["-a.com", "a-.com", "a..b", ".com", ""],
+      "safe": "steady"
+    },
+    {
+      "name": "port",
+      "pattern": "^(?:6553[0-5]|655[0-2]\\d|65[0-4]\\d{2}|6[0-4]\\d{3}|[1-5]\\d{4}|[1-9]\\d{0,3})$",
+      "match": ["1", "80", "65535"],
+      "reject": ["0", "65536", "080", ""],
+      "safe": "steady"
+    },
+    {
+      "name": "e-mail",
+      "pattern": "^[\\w.!#$%&'*+/=?^`{|}~-]{1,64}@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$",
+      "flags": "i",
+      "match": ["ada@example.com", "a.b+c@mail.example.org"],
+      "reject": ["ada", "ada@example", "@example.com", "a b@example.com"],
+      "safe": "steady"
+    },
+    {
+      "name": "url",
+      "pattern": "^(?<scheme>https?)://(?<host>[^\\s/?#:@]+)(?::(?<port>\\d{1,5}))?(?<path>/[^\\s?#]*)?(?:\\?(?<query>[^\\s#]*))?(?:#(?<hash>\\S*))?$",
+      "flags": "i",
+      "groups": {
+        "http://example.com:8080/a?x=1#top": {
+          "scheme": "http",
+          "host": "example.com",
+          "port": "8080",
+          "path": "/a",
+          "query": "x=1",
+          "hash": "top"
+        }
+      },
+      "match": ["https://example.com", "http://example.com:8080/a/b?x=1#top"],
+      "reject": ["ftp://example.com", "https://", "https://a b"],
+      "safe": "steady"
+    },
+    {
+      "name": "date",
+      "pattern": "^(?<year>\\d{4})-(?<month>0[1-9]|1[0-2])-(?<day>0[1-9]|[12]\\d|3[01])$",
+      "groups": {
+        "2024-02-29": {
+          "year": "2024",
+          "month": "02",
+          "day": "29"
+        }
+      },
+      "match": ["2024-02-29", "1999-12-31"],
+      "reject": ["2024-13-01", "2024-1-1", "2024-00-10"],
+      "safe": "steady"
+    },
+    {
+      "name": "time",
+      "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?$",
+      "match": ["09:30", "23:59:59", "00:00:00.125"],
+      "reject": ["24:00", "9:30", "12:60"],
+      "safe": "steady"
+    },
+    {
+      "name": "timestamp",
+      "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$",
+      "match": ["2024-05-01T12:00:00Z", "2024-05-01T12:00:00.5+03:00"],
+      "reject": ["2024-05-01 12:00:00Z", "2024-05-01T12:00:00"],
+      "safe": "steady"
+    },
+    {
+      "name": "duration",
+      "pattern": "^(?=\\d)(?:\\d+h)?(?:\\d+m)?(?:\\d+s)?$",
+      "match": ["1h30m", "45s", "2h"],
+      "reject": ["", "30m1h", "5"],
+      "safe": "steady"
+    },
+    {
+      "name": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "flags": "i",
+      "match": ["123e4567-e89b-42d3-a456-426614174000"],
+      "reject": ["123e4567e89b42d3a456426614174000", "123e4567-e89b-02d3-a456-426614174000"],
+      "safe": "steady"
+    },
+    {
+      "name": "version",
+      "pattern": "^v?(?<major>0|[1-9]\\d*)\\.(?<minor>0|[1-9]\\d*)\\.(?<patch>0|[1-9]\\d*)(?:-(?<pre>[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?(?:\\+[0-9A-Za-z.-]+)?$",
+      "groups": {
+        "v1.2.3-rc.1": {
+          "major": "1",
+          "minor": "2",
+          "patch": "3",
+          "pre": "rc.1"
+        }
+      },
+      "match": ["1.0.0", "v2.10.3", "1.0.0-rc.1+build.5"],
+      "reject": ["1.0", "01.0.0", "1.0.0-"],
+      "safe": "steady"
+    },
+    {
+      "name": "slug",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "match": ["a", "hello-world-2"],
+      "reject": ["-a", "a--b", "a-", "A"],
+      "safe": "steady"
+    },
+    {
+      "name": "identifier",
+      "pattern": "^[A-Za-z_]\\w*$",
+      "match": ["a", "_x1", "camelCase"],
+      "reject": ["1a", "a-b", ""],
+      "safe": "steady"
+    },
+    {
+      "name": "quoted-text",
+      "pattern": "^\"(?:[^\"\\\\\\n]|\\\\.)*\"$",
+      "match": ["\"\"", "\"a b\"", "\"a \\\" b\""],
+      "reject": ["\"", "\"a", "\"a\"b\"", "\"\\\""],
+      "safe": "steady"
+    },
+    {
+      "name": "key-value",
+      "pattern": "^\\s*(?<key>[\\w.-]+)\\s*=\\s*(?<value>\\S(?:[^\\n]*\\S)?)?\\s*$",
+      "groups": {
+        "name = Ada Lovelace ": {
+          "key": "name",
+          "value": "Ada Lovelace"
+        }
+      },
+      "match": ["a=1", "  name = Ada Lovelace", "empty="],
+      "reject": ["=1", "a b=1", "a"],
+      "safe": "steady"
+    },
+    {
+      "name": "log-line",
+      "pattern": "^(?<time>\\S+) (?<level>DEBUG|INFO|WARN|ERROR) (?<message>.+)$",
+      "groups": {
+        "12:00:01 WARN low memory": {
+          "level": "WARN",
+          "message": "low memory"
+        }
+      },
+      "match": ["12:00:01 INFO started", "x ERROR disk is full"],
+      "reject": ["12:00:01 info started", "INFO started"],
+      "safe": "steady"
+    },
+    {
+      "name": "csv-field",
+      "pattern": "^(?:[^\",\\r\\n]*|\"(?:[^\"]|\"\")*\")$",
+      "match": ["", "abc", "\"a, b\"", "\"say \"\"hi\"\"\""],
+      "reject": ["a\"b", "\"a", "a,b"],
+      "safe": "steady"
+    },
+    {
+      "name": "git-commit",
+      "pattern": "^[0-9a-f]{7,40}$",
+      "match": ["a1b2c3d", "0123456789abcdef0123456789abcdef01234567"],
+      "reject": ["a1b2c3", "xyz1234", "A1B2C3D"],
+      "safe": "steady"
+    },
+    {
+      "name": "doubled-word",
+      "pattern": "\\b(\\w+)\\s+\\1\\b",
+      "flags": "i",
+      "find": {
+        "It is is what the The said": ["is is", "the The"]
+      },
+      "match": ["the the", "a  a"],
+      "reject": ["the then", "one two"],
+      "safe": "steady"
+    }
+  ]
+}
