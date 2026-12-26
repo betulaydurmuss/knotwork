@@ -43,3 +43,17 @@ func TestChange(t *testing.T) {
 		t.Error(other)
 	}
 }
+
+func TestCompare(t *testing.T) {
+	c := Compare(compile(t, `^\d+$`), compile(t, `^[0-9]+$`), []string{"x"}, 200, 5)
+	if len(c.Differences) != 0 || c.Tried < 100 || c.StepsA == 0 {
+		t.Errorf("%+v", c)
+	}
+	c = Compare(compile(t, "a|ab"), compile(t, "ab|a"), nil, 200, 1)
+	if len(c.Differences) != 1 || c.Differences[0].Text != "ab" || c.Differences[0].A != [2]int{0, 1} || c.Differences[0].B != [2]int{0, 2} {
+		t.Errorf("%+v", c.Differences)
+	}
+	if c = Compare(compile(t, "^(a+)+$"), compile(t, "^a+$"), []string{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaa!"}, 0, 5); c.Stopped != 1 || len(c.Differences) != 0 {
+		t.Errorf("%+v", c)
+	}
+}
