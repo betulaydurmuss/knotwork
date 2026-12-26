@@ -1,0 +1,63 @@
+package report
+
+import (
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/betulaydurmuss/knotwork/internal/explain"
+	"github.com/betulaydurmuss/knotwork/internal/prog"
+	"github.com/betulaydurmuss/knotwork/internal/study"
+	"github.com/betulaydurmuss/knotwork/internal/trace"
+)
+
+func compile(t *testing.T, pattern string) *prog.Prog {
+	t.Helper()
+	p, err := prog.Make(pattern, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// shows writes in all formats. The table has to hold the texts wanted.
+func shows(t *testing.T, write func(w io.Writer, format string) error, want ...string) {
+	t.Helper()
+	for _, format := range []string{Table, JSON, Markdown} {
+		var b strings.Builder
+		if err := write(&b, format); err != nil {
+			t.Fatal(err)
+		}
+		got := b.String()
+		if format == JSON && !strings.HasPrefix(got, "{") && !strings.HasPrefix(got, "[") || !strings.HasSuffix(got, "\n") {
+			t.Errorf("%s: %s", format, got)
+		}
+		for _, s := range want {
+			if format == Table && !strings.Contains(got, s) {
+				t.Errorf("no %q in\n%s", s, got)
+			}
+		}
+	}
+}
+
+func TestMatches(t *testing.T) {
+	p := compile(t, "(?<x>a)|(b)")
+	shows(t, func(w io.Writer, f string) error { return Matches(w, f, study.Find(p, []rune("ab"), 9, 0)) }, "group 1 x", "took no part", `"b"`, "2 matches, ")
+	shows(t, func(w io.Writer, f string) error {
+		return Matches(w, f, study.Find(compile(t, "(a+)+b"), []rune("aaaaaaaaaaaaaaaaaaaaaaaa"), 9, 100))
+	}, "0 matches", "stopped")
+}
+
+func TestTrace(t *testing.T) {
+	p, text := compile(t, "a+b"), []rune("aac")
+	tr, err := trace.Record(p, text, 0, 4, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shows(t, func(w io.Writer, f string) error { return Trace(w, f, p.Tree, text, tr) }, "a|ac", `a takes "a"`, "only the first 4 of ")
+}
+
+func TestExplain(t *testing.T) {
+	p := compile(t, "(a|b)+")
+	shows(t, func(w io.Writer, f string) error { return Explain(w, f, explain.Lines(p.Tree), []string{"ab"}) }, "group 1", "Takes for example", `"ab"`)
+}
