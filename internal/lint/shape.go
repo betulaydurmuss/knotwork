@@ -1,0 +1,95 @@
+package lint
+
+import (
+	"strings"
+
+	"github.com/betulaydurmuss/knotwork/internal/runeset"
+	"github.com/betulaydurmuss/knotwork/internal/syntax"
+)
+
+func init() {
+	rule(Rule{
+		ID: "KW301", Severity: Warning, Title: "the same branch twice",
+		Why: "The second one is only tried when the first one failed, and then fails too.",
+		Bad: "^(?:cat|dog|cat)$", Good: "^(?:cat|dog)$",
+		find: func(p *pass) {
+			p.each(syntax.Alternate, func(n *syntax.Node) {
+				seen := map[string]bool{}
+				for _, s := range n.Subs {
+					if text := p.Text(s); seen[text] && text != "" {
+						p.add(s.From, s.To, "this branch stands here before")
+					} else {
+						seen[text] = true
+					}
+				}
+			})
+		},
+	})
+}
+
+// word returns the text of a branch that is only made of characters.
+func word(n *syntax.Node) (string, bool) {
+	subs := []*syntax.Node{n}
+	if n.Op == syntax.Concat {
+		subs = n.Subs
+	}
+	var b strings.Builder
+	for _, s := range subs {
+		if s.Op != syntax.Char {
+			return "", false
+		}
+		b.WriteRune(s.Rune)
+	}
+	return b.String(), true
+}
+
+func edge(n *syntax.Node, last bool) syntax.Op {
+	if n.Op == syntax.Concat && last {
+		return n.Subs[len(n.Subs)-1].Op
+	} else if n.Op == syntax.Concat {
+		return n.Subs[0].Op
+	}
+	return n.Op
+}
+
+func starts(n *syntax.Node) bool {
+	op := edge(n, false)
+	return op == syntax.TextStart || op == syntax.LineStart
+}
+
+func ends(n *syntax.Node) bool {
+	op := edge(n, true)
+	return op == syntax.TextEnd || op == syntax.LineEnd
+}
+
+// repeated tells whether a loop holds both nodes.
+func (p *pass) repeated(a, b *syntax.Node) bool {
+	for _, n := range p.Nodes {
+		if n.Op == syntax.Repeat && n.From <= min(a.From, b.From) && max(a.To, b.To) <= n.To {
+			return true
+		}
+	}
+	return false
+}
+
+// behind tells whether a node is read from right to left.
+func (p *pass) behind(a *syntax.Node) bool {
+	for _, n := range p.Nodes {
+		if n.Behind && n.From <= a.From && a.To <= n.To {
+			return true
+		}
+	}
+	return false
+}
+
+func one(n *syntax.Node) bool { return n.Op == syntax.Char || n.Op == syntax.Class }
+
+func chars(n *syntax.Node) runeset.Set {
+	if n.Op == syntax.Class {
+		return n.Set
+	}
+	if set := runeset.Runes(n.Rune); !n.Fold {
+		return set
+	}
+	return runeset.Runes(n.Rune).Fold()
+}
