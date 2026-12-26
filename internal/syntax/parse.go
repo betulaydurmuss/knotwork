@@ -55,6 +55,7 @@ func Parse(pattern, flags string) (t *Tree, err error) {
 			panic(s)
 		}
 	}()
+	p.leading()
 	p.tree.Root = p.alternate()
 	if p.pos < len(p.src) {
 		p.fail(p.pos, "this ) closes nothing; write \\) for a parenthesis")
@@ -72,6 +73,27 @@ func (p *parser) use(f Feature, from int) {
 }
 
 func (p *parser) has(flag string) bool { return strings.Contains(p.flags, flag) }
+
+// leading reads (?i) at the start.
+func (p *parser) leading() {
+	if !p.next("(?") {
+		return
+	}
+	i := 2
+	for i < len(p.src) && strings.ContainsRune(Flags, p.src[i]) {
+		i++
+	}
+	if i == 2 || i == len(p.src) || p.src[i] != ')' {
+		return
+	}
+	for _, f := range p.src[2:i] {
+		if !p.has(string(f)) {
+			p.flags += string(f)
+		}
+	}
+	p.pos = i + 1
+	p.use(FlagsStart, 0)
+}
 
 // next tells whether the pattern goes on with s.
 func (p *parser) next(s string) bool {
@@ -276,7 +298,8 @@ func (p *parser) group() *Node {
 		}
 		p.use(what, from)
 	case p.next("(?"):
-		p.fail(from, "there is no group that starts like this")
+		p.pos += 2
+		p.scoped(from)
 	default:
 		p.pos++
 		n.Op = Capture
@@ -291,6 +314,31 @@ func (p *parser) group() *Node {
 	}
 	n.To, p.flags = p.pos, flags
 	return n
+}
+
+// scoped reads the flags of (?i-s:...), which hold inside the group.
+func (p *parser) scoped(from int) {
+	off, some := false, false
+	for ; p.pos < len(p.src); p.pos++ {
+		switch c := p.src[p.pos]; {
+		case c == ':' && some:
+			p.pos++
+			p.use(FlagsGroup, from)
+			return
+		case c == ')' && some:
+			p.fail(from, "flags without a colon can only stand at the start of the pattern")
+		case c == '-' && !off:
+			off = true
+		case strings.ContainsRune(Flags, c):
+			some = true
+			if p.flags = strings.ReplaceAll(p.flags, string(c), ""); !off {
+				p.flags += string(c)
+			}
+		default:
+			p.fail(from, "there is no group that starts like this")
+		}
+	}
+	p.fail(from, "this ( is never closed; write \\( for a parenthesis")
 }
 
 func letter(r rune, first bool) bool {
