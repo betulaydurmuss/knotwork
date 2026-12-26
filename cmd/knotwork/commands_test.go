@@ -1,0 +1,41 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestMatch(t *testing.T) {
+	try(t, []use{
+		{`match (\w+)@(\w+) ada@example`, 0, "group 2"},
+		{"match b abc -format json", 0, `"from": 1`},
+		{"match q abc", 1, "0 matches"},
+		{"match -flags i B abc", 0, "1 match,"},
+		{"match -- -a x-a", 0, "1-3"},
+		{"match -use ipv4 192.0.2.1", 0, "0-9"},
+		{"match -use nothing x", 1, "the library has no pattern"},
+		{"match (a x", 1, "never closed"},
+		{"match", 1, "the pattern is missing"},
+		{"match a b c", 1, "too much"},
+		{"match -most 0 a b", 1, "at least 1"},
+		{"match -limit 50 (a+)+b aaaaaaaaaaaaaaaa", 1, "stopped"},
+		{"match -format xml a b", 2, "not table"},
+		{"match -file no-such-file a", 1, "no-such-file"},
+	})
+	file := filepath.Join(t.TempDir(), "text")
+	if err := os.WriteFile(file, []byte("one two"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, stderr := call("match", "-file", file, "two"); code != 0 {
+		t.Error(out, stderr)
+	}
+}
+
+func TestTraceCommand(t *testing.T) {
+	try(t, []use{{"trace a+b aac", 0, "went back"}, {"trace -steps 2 a+b aac", 0, "only the first 2 of"}, {"trace -from 9 a b", 1, "-from"}, {"trace -steps 0 a b", 1, "-steps"}})
+}
+
+func TestReplaceCommand(t *testing.T) {
+	try(t, []use{{`replace (\w+)~(\w+) $2~$1 one~two`, 0, "two one\n"}, {"replace a", 1, "template"}, {"replace a $1 a", 1, "no group 1"}})
+}
