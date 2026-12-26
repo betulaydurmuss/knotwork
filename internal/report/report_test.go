@@ -61,3 +61,10 @@ func TestExplain(t *testing.T) {
 	p := compile(t, "(a|b)+")
 	shows(t, func(w io.Writer, f string) error { return Explain(w, f, explain.Lines(p.Tree), []string{"ab"}) }, "group 1", "Takes for example", `"ab"`)
 }
+
+func TestSafety(t *testing.T) {
+	for pattern, want := range map[string][]string{"^(a+)+[b]$": {"explode", "KW101", "write b", "more than 1000000", "Repaired: \"^(a+)+b$\""}, "^a*a*$": {"square"}, "^a*a*a*$": {"power of 3"}, `\s+$`: {"tried again"}, "^a$": {"No text was found"}, "^((((a{20}){20}){20}){20})$": {"too large"}, `[\w\d]`: {"leave it out"}} {
+		p := compile(t, pattern)
+		shows(t, func(w io.Writer, f string) error { return Safety(w, f, study.Check(p)) }, want...)
+	}
+}
