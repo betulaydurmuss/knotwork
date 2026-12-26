@@ -65,6 +65,21 @@ func init() {
 			})
 		},
 	})
+	rule(Rule{
+		ID: "KW304", Severity: Warning, Title: "an anchor that holds for one branch only",
+		Why: "A | reaches as far as the group does, so ^a|b$ means (^a)|(b$).",
+		Bad: "^cat|dog$", Good: "^(?:cat|dog)$",
+		find: func(p *pass) {
+			n := p.Root
+			if n.Op != syntax.Alternate {
+				return
+			}
+			first, last := n.Subs[0], n.Subs[len(n.Subs)-1]
+			if starts(first) && !ends(first) && !starts(last) && ends(last) {
+				p.add(n.From, n.To, "^ belongs to the first branch only, $ to the last")
+			}
+		},
+	})
 }
 
 // word returns the text of a branch that is only made of characters.
